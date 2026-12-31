@@ -1,0 +1,188 @@
+package ir.ashkar.app.ui
+
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.*
+import androidx.compose.material3.Text
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import ir.ashkar.app.core.DnsLog
+import ir.ashkar.app.core.Prefs
+import ir.ashkar.app.core.SnapshotStore
+import kotlinx.coroutines.CoroutineScope
+
+@Composable
+fun HistoryScreen(state: AppState, scope: CoroutineScope) {
+    LazyColumn(
+        Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 20.dp)
+    ) {
+        item {
+            AshkarHeader(
+                title = "تاریخچه و تغییرها",
+                subtitle = "چه چیزی از اسکن قبلی عوض شده",
+                onBack = { state.sub = MoreSub.None }
+            ) {
+                MiniButton("ثبت وضعیت", Icons.Rounded.Save, NG.Teal) {
+                    state.scanAll(scope, record = true)
+                }
+            }
+        }
+
+        item {
+            NgCard(title = "وضعیت هفته", icon = Icons.Rounded.EventNote) {
+                Text(
+                    SnapshotStore.weeklySummary(),
+                    fontSize = 12.5.sp, color = NG.Text
+                )
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    "آشکار هر بار که وضعیت را ثبت می‌کنید یک عکس از مجوزها و برنامه‌ها روی همین گوشی نگه می‌دارد و تفاوت‌ها را نشان می‌دهد.",
+                    fontSize = 11.sp, color = NG.Muted
+                )
+            }
+        }
+
+        item {
+            NgCard(title = "تغییرات آخرین اسکن", icon = Icons.Rounded.CompareArrows) {
+                val ch = state.changes
+                if (ch.isEmpty()) {
+                    Text(
+                        "در آخرین اسکن تغییر تازه‌ای نسبت به وضعیت ثبت‌شده پیدا نشد.",
+                        fontSize = 12.sp, color = NG.Muted
+                    )
+                } else {
+                    ch.forEach { ChangeRow(it) }
+                }
+            }
+        }
+
+        item {
+            NgCard(title = "تغییرات هفت روز گذشته", icon = Icons.Rounded.History) {
+                val wk = state.weekly
+                if (wk.isEmpty()) {
+                    Text(
+                        "برای دیدن تغییرهای هفته، دست‌کم دو وضعیت ثبت‌شده در این بازه لازم است.",
+                        fontSize = 12.sp, color = NG.Muted
+                    )
+                } else {
+                    wk.take(60).forEach { ChangeRow(it) }
+                    if (wk.size > 60) {
+                        Text(
+                            "و ${wk.size - 60} تغییر قدیمی‌تر",
+                            fontSize = 10.5.sp, color = NG.Faint, modifier = Modifier.padding(top = 4.dp)
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun SettingsScreen(state: AppState, scope: CoroutineScope) {
+    var theme by remember { mutableStateOf(ThemeState.mode) }
+    var blockTrackers by remember { mutableStateOf(Prefs.blockTrackers) }
+
+    LazyColumn(
+        Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 20.dp)
+    ) {
+        item {
+            AshkarHeader(
+                title = "تنظیمات",
+                subtitle = "تم، پایش شبکه و دادهٔ محلی",
+                onBack = { state.sub = MoreSub.None }
+            )
+        }
+
+        item {
+            NgCard(title = "تم و ظاهر", icon = Icons.Rounded.Palette) {
+                Row(
+                    Modifier.horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(7.dp)
+                ) {
+                    listOf("dark" to "تیره", "light" to "روشن", "system" to "هماهنگ با گوشی")
+                        .forEach { (mode, label) ->
+                            SelectChip(label, theme == mode) {
+                                theme = mode
+                                ThemeState.mode = mode
+                                Prefs.themeMode = mode
+                                state.message = "تم برنامه عوض شد"
+                            }
+                        }
+                }
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    "ظاهر شیشه‌ای تیره پیش‌فرض است؛ نسخهٔ روشن هم همان چیدمان را با رنگ‌های روشن‌تر دارد.",
+                    fontSize = 11.sp, color = NG.Muted
+                )
+            }
+        }
+
+        item {
+            NgCard(title = "پایش شبکه", icon = Icons.Rounded.VpnLock) {
+                Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("پایشگر شبکه", fontSize = 12.5.sp, fontWeight = FontWeight.Bold, color = NG.Text)
+                        Text(
+                            if (state.vpnOn) "فعال است" else "خاموش است — از صفحهٔ شبکه روشن کنید",
+                            fontSize = 11.sp, color = if (state.vpnOn) NG.Ok else NG.Muted
+                        )
+                    }
+                    GlassSwitch(checked = state.vpnOn) { state.tab = Tab.Net }
+                }
+                Spacer(Modifier.height(12.dp))
+                Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("مسدودکردن دامنه‌های ردیاب", fontSize = 12.5.sp, fontWeight = FontWeight.Bold, color = NG.Text)
+                        Text("پرس‌وجوهای DNS این دامنه‌ها رد می‌شوند", fontSize = 10.5.sp, color = NG.Faint)
+                    }
+                    GlassSwitch(checked = blockTrackers) {
+                        blockTrackers = it
+                        Prefs.blockTrackers = it
+                    }
+                }
+            }
+        }
+
+        item {
+            NgCard(title = "دادهٔ محلی", icon = Icons.Rounded.Storage) {
+                Text(
+                    "تنظیمات، گزارش پرس‌وجوهای DNS و عکس‌های وضعیت فقط در حافظهٔ خصوصی همین برنامه ذخیره می‌شوند.",
+                    fontSize = 11.5.sp, color = NG.Muted
+                )
+                Spacer(Modifier.height(10.dp))
+                GhostButton(
+                    text = "پاک‌کردن گزارش DNS",
+                    icon = Icons.Rounded.DeleteSweep,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    DnsLog.clear()
+                    state.refreshDns()
+                    state.message = "گزارش DNS پاک شد"
+                }
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    if (state.message != null) "پیام: ${state.message}" else "آخرین کار: —",
+                    fontSize = 11.sp, color = NG.Faint
+                )
+            }
+        }
+
+        item {
+            NgCard(title = "درباره", icon = Icons.Rounded.Info) {
+                Text(
+                    "آشکار نسخهٔ ۱٫۰ — ابزار امنیت و حریم خصوصی گوشی، ساخته‌شده با Kotlin و Jetpack Compose.",
+                    fontSize = 12.sp, color = NG.Muted
+                )
+            }
+        }
+    }
+}

@@ -1,0 +1,381 @@
+package ir.ashkar.app.ui
+
+import android.app.Activity
+import android.content.Context
+import android.content.Intent
+import android.net.VpnService
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
+import ir.ashkar.app.core.*
+import ir.ashkar.app.net.AshkarVpnService
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Apps
+import androidx.compose.material.icons.rounded.CleaningServices
+import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.MoreHoriz
+import androidx.compose.material.icons.rounded.Public
+import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.Shield
+import androidx.compose.material.icons.rounded.Lock
+
+enum class Tab(val label: String, val icon: ImageVector) {
+    Dash("خانه", Icons.Rounded.Home),
+    Apps("برنامه‌ها", Icons.Rounded.Apps),
+    Access("دسترسی‌ها", Icons.Rounded.Shield),
+    Net("شبکه", Icons.Rounded.Public),
+    More("بیشتر", Icons.Rounded.MoreHoriz)
+}
+
+enum class MoreSub(val title: String, val icon: ImageVector) {
+    None("", Icons.Rounded.MoreHoriz),
+    Cleaner("پاک‌ساز حافظه", Icons.Rounded.CleaningServices),
+    History("تاریخچه و تغییرها", Icons.Rounded.History),
+    Settings("تنظیمات", Icons.Rounded.Settings),
+    Integrity("سلامت دستگاه", Icons.Rounded.Lock)
+}
+
+/** وضعیت مشترک رابط کاربری؛ همهٔ کارهای سنگین بیرون از رشتهٔ اصلی اجرا می‌شوند */
+class AppState(val ctx: Context) {
+    var tab by mutableStateOf(Tab.Dash)
+    var sub by mutableStateOf(MoreSub.None)
+
+    var scanning by mutableStateOf(false)
+    var scan by mutableStateOf<ScanResult?>(null)
+    var integrity by mutableStateOf<List<IntegrityItem>>(emptyList())
+    var changes by mutableStateOf<List<Change>>(emptyList())
+    var weekly by mutableStateOf<List<Change>>(emptyList())
+    var lastScan by mutableStateOf(0L)
+    var hasUsage by mutableStateOf(false)
+
+    var vpnOn by mutableStateOf(AshkarVpnService.running)
+    var dns by mutableStateOf<List<DnsEntry>>(emptyList())
+
+    var selected by mutableStateOf<AppEntry?>(null)
+    var permFocus by mutableStateOf<String?>(null)
+
+    var storage by mutableStateOf<List<AppStorage>>(emptyList())
+    var storageInfo by mutableStateOf(StorageInfo(0, 0, 0))
+    var loadingStorage by mutableStateOf(false)
+    var lastFreed by mutableStateOf(-1L)
+
+    var netDays by mutableStateOf(7)
+    var netApps by mutableStateOf<List<AppNet>>(emptyList())
+    var loadingNet by mutableStateOf(false)
+    var totals by mutableStateOf(TrafficTotals(0, 0))
+
+    var message by mutableStateOf<String?>(null)
+    var appFilter by mutableStateOf("all")
+    var appQuery by mutableStateOf("")
+
+    fun scanAll(scope: CoroutineScope, record: Boolean = false) {
+        if (scanning) return
+        scanning = true
+        scope.launch {
+            val res = withContext(Dispatchers.IO) { AppScanner.scan(ctx) }
+            val integ = withContext(Dispatchers.IO) { DeviceIntegrity.scan(ctx) }
+            val usage = withContext(Dispatchers.IO) { SpecialAccess.hasUsageAccess(ctx) }
+            val hadSnap = withContext(Dispatchers.IO) { SnapshotStore.load().isNotEmpty() }
+            val ch = withContext(Dispatchers.IO) {
+                if (record || !hadSnap) SnapshotStore.record(res) else emptyList()
+            }
+            val wk = withContext(Dispatchers.IO) { SnapshotStore.weeklyChanges() }
+            scan = res
+            integrity = integ
+            hasUsage = usage
+            changes = ch
+            weekly = wk
+            lastScan = System.currentTimeMillis()
+            scanning = false
+        }
+    }
+
+    fun loadStorage(scope: CoroutineScope) {
+        val apps = scan?.apps ?: return
+        loadingStorage = true
+        scope.launch {
+            val info = withContext(Dispatchers.IO) { StorageCleaner.overview() }
+            val list = withContext(Dispatchers.IO) { StorageCleaner.perApp(ctx, apps) }
+            storageInfo = info
+            storage = list
+            loadingStorage = false
+        }
+    }
+
+    fun loadNet(scope: CoroutineScope) {
+        val apps = scan?.apps ?: return
+        loadingNet = true
+        scope.launch {
+            val totalsNow = withContext(Dispatchers.IO) { NetworkMonitor.totalsSinceBoot() }
+            val list = withContext(Dispatchers.IO) { NetworkMonitor.perApp(ctx, apps, netDays) }
+            totals = totalsNow
+            netApps = list
+            loadingNet = false
+        }
+    }
+
+    fun refreshDns() {
+        dns = DnsLog.load()
+    }
+
+    val riskyCount: Int get() = scan?.apps?.count { it.isRisky } ?: 0
+    val suspiciousCount: Int get() = scan?.apps?.count { it.isSuspicious } ?: 0
+    val hiddenCount: Int get() = scan?.apps?.count { !it.system && !it.hasLauncher } ?: 0
+
+    val score: Int get() = computeScore(scan, integrity)
+
+    val scoreLabel: String
+        get() = when {
+            score >= 85 -> "خیلی خوب"
+            score >= 70 -> "قابل قبول"
+            score >= 50 -> "نیاز به توجه"
+            else -> "خطرناک"
+        }
+
+    val scoreTone: Color
+        get() = when {
+            score >= 85 -> NG.Ok
+            score >= 70 -> NG.Cyan
+            score >= 50 -> NG.Amber
+            else -> NG.Danger
+        }
+}
+
+fun computeScore(scan: ScanResult?, integrity: List<IntegrityItem>): Int {
+    if (scan == null) return 0
+    var v = 100
+    val apps = scan.apps
+    v -= apps.count { it.risk >= 70 } * 7
+    v -= apps.count { it.risk in 50..69 } * 3
+    v -= apps.count { it.risk in 30..49 } * 1
+    if (scan.sets.accessibility.isNotEmpty()) v -= 15
+    if (scan.sets.admin.isNotEmpty()) v -= 8
+    if (scan.sets.notification.isNotEmpty()) v -= 6
+    if (scan.sets.overlay.isNotEmpty()) v -= 8
+    if (scan.sets.installUnknown.isNotEmpty()) v -= 4
+    val hidden = apps.count { !it.system && !it.hasLauncher }
+    v -= minOf(hidden, 4) * 3
+    val sideload = apps.count { "نصب خارج از استور" in it.flags }
+    v -= minOf(sideload, 6) * 2
+    v -= integrity.count { !it.ok } * 4
+    return v.coerceIn(0, 100)
+}
+
+fun startVpn(ctx: Context) {
+    try {
+        ContextCompat.startForegroundService(ctx, Intent(ctx, AshkarVpnService::class.java))
+    } catch (_: Exception) {
+    }
+}
+
+@Composable
+fun AshkarApp(state: AppState, scope: CoroutineScope) {
+    val ctx = LocalContext.current
+    val vpnLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { res ->
+        if (res.resultCode == Activity.RESULT_OK) startVpn(ctx)
+        else state.message = "اجازهٔ ساخت VPN داده نشد؛ پایش شبکه خاموش ماند"
+    }
+    val notifLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { startVpn(ctx) }
+
+    fun beginVpn() {
+        if (Build.VERSION.SDK_INT >= 33) {
+            val granted = ContextCompat.checkSelfPermission(
+                ctx, android.Manifest.permission.POST_NOTIFICATIONS
+            ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+            if (!granted) {
+                notifLauncher.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+                return
+            }
+        }
+        startVpn(ctx)
+    }
+
+    fun toggleVpn() {
+        if (AshkarVpnService.running) {
+            AshkarVpnService.stop(ctx)
+            state.vpnOn = false
+        } else {
+            val prep = try {
+                VpnService.prepare(ctx)
+            } catch (_: Exception) {
+                null
+            }
+            if (prep != null) vpnLauncher.launch(prep) else beginVpn()
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        state.vpnOn = AshkarVpnService.running
+        state.scanAll(scope)
+    }
+    LaunchedEffect(state.tab) {
+        while (true) {
+            state.vpnOn = AshkarVpnService.running
+            if (state.tab == Tab.Net) state.refreshDns()
+            delay(1200)
+        }
+    }
+
+    Box(Modifier.fillMaxSize()) {
+        AuroraBackdrop()
+        Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
+            Box(Modifier.weight(1f)) {
+                val app = state.selected
+                val sub = state.sub
+                when {
+                    app != null -> AppDetailScreen(state, app, scope)
+                    sub == MoreSub.Cleaner -> CleanerScreen(state, scope)
+                    sub == MoreSub.History -> HistoryScreen(state, scope)
+                    sub == MoreSub.Settings -> SettingsScreen(state, scope)
+                    sub == MoreSub.Integrity -> IntegrityScreen(state, scope)
+                    state.tab == Tab.Dash -> DashboardScreen(state, scope, onToggleVpn = { toggleVpn() })
+                    state.tab == Tab.Apps -> AppsScreen(state, scope)
+                    state.tab == Tab.Access -> AccessScreen(state, scope)
+                    state.tab == Tab.Net -> NetworkScreen(state, scope, onToggleVpn = { toggleVpn() })
+                    else -> MoreScreen(state)
+                }
+            }
+            if (state.selected == null && state.sub == MoreSub.None) {
+                GlassBottomBar(state)
+            }
+        }
+    }
+}
+
+@Composable
+private fun GlassBottomBar(state: AppState) {
+    val shape = RoundedCornerShape(26.dp)
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 14.dp, vertical = 8.dp)
+            .clip(shape)
+            .background(
+                Brush.verticalGradient(
+                    listOf(NG.Surface2.copy(alpha = 0.96f), NG.Surface.copy(alpha = 0.92f))
+                )
+            )
+            .border(
+                1.dp,
+                Brush.verticalGradient(listOf(NG.Line3.copy(alpha = 0.6f), NG.Line)),
+                shape
+            )
+            .padding(horizontal = 6.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Tab.values().forEach { t ->
+            val on = state.tab == t
+            val tint = if (on) NG.Teal else NG.Muted
+            Column(
+                Modifier
+                    .weight(1f)
+                    .clip(RoundedCornerShape(18.dp))
+                    .background(
+                        if (on) Brush.verticalGradient(
+                            listOf(NG.Teal.copy(alpha = 0.22f), NG.Teal.copy(alpha = 0.06f))
+                        ) else Brush.verticalGradient(listOf(Color.Transparent, Color.Transparent))
+                    )
+                    .clickable {
+                        state.sub = MoreSub.None
+                        state.selected = null
+                        state.tab = t
+                    }
+                    .padding(vertical = 7.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Icon(t.icon, contentDescription = t.label, tint = tint, modifier = Modifier.size(21.dp))
+                Spacer(Modifier.height(3.dp))
+                Text(
+                    t.label,
+                    fontSize = 10.5.sp,
+                    fontWeight = if (on) FontWeight.Bold else FontWeight.Medium,
+                    color = tint,
+                    maxLines = 1
+                )
+            }
+        }
+    }
+}
+
+/** سرصفحهٔ اصلی با نشان شیشه‌ای */
+@Composable
+fun AshkarHeader(
+    title: String,
+    subtitle: String,
+    onBack: (() -> Unit)? = null,
+    action: (@Composable RowScope.() -> Unit)? = null
+) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        if (onBack != null) {
+            Box(
+                Modifier
+                    .size(42.dp)
+                    .clip(CircleShape)
+                    .background(Brush.verticalGradient(listOf(NG.Glass3, NG.Glass)))
+                    .border(1.dp, NG.Line2, CircleShape)
+                    .clickable { onBack() },
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    Icons.AutoMirrored.Rounded.ArrowBack,
+                    contentDescription = "بازگشت",
+                    tint = NG.Text,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+            Spacer(Modifier.width(11.dp))
+        } else {
+            Box(
+                Modifier
+                    .size(44.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(Brush.linearGradient(NG.TealGradient))
+                    .border(1.dp, Color.White.copy(alpha = 0.35f), RoundedCornerShape(14.dp)),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(Icons.Rounded.Shield, contentDescription = null, tint = NG.OnAccent, modifier = Modifier.size(24.dp))
+            }
+            Spacer(Modifier.width(11.dp))
+        }
+        Column(Modifier.weight(1f)) {
+            Text(title, fontSize = 19.sp, fontWeight = FontWeight.Bold, color = NG.Text, maxLines = 1)
+            Text(subtitle, fontSize = 11.5.sp, color = NG.Muted, maxLines = 1)
+        }
+        action?.invoke(this)
+    }
+}
