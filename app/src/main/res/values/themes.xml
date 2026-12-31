@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- تم پایه: خود Compose ظاهر را می‌سازد؛ این تم فقط پنجره و نوار وضعیت را هم‌رنگ می‌کند -->
+    <style name="Theme.Ashkar" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/ashkar_bg</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:colorAccent">@color/ashkar_primary</item>
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
+</resources>

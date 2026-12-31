@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">آشکار</string>
+    <string name="vpn_channel_name">پایش شبکه</string>
+    <string name="vpn_channel_desc">نشانگر فعال بودن پایشگر DNS آشکار</string>
+    <string name="vpn_notification_title">آشکار — پایشگر DNS فعال است</string>
+    <string name="vpn_notification_text">دامنه‌های درخواستی برنامه‌ها بررسی می‌شوند</string>
+</resources>
