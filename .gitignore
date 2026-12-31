@@ -1,0 +1,16 @@
+.gradle/
+build/
+**/build/
+local.properties
+.idea/
+*.iml
+.kotlin/
+captures/
+.externalNativeBuild/
+.cxx/
+.noqte/
+*.apk
+*.aab
+
+# پیوست‌ها و نمونه‌های مرجع (در مخزن نگه داشته نمی‌شوند)
+uploads/
