@@ -106,7 +106,7 @@ object AppScanner {
                 pm.getInstallSourceInfo(pkg).installingPackageName
             } else {
                 @Suppress("DEPRECATION")
-                pi.installerPackageName
+                pm.getInstallerPackageName(pkg)
             }
         } catch (_: Exception) {
             null

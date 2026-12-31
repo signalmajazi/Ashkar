@@ -119,7 +119,7 @@ object DnsLog {
         val list = (cache ?: load()).toMutableList()
         list.add(0, DnsEntry(System.currentTimeMillis(), host, blocked))
         val trimmed = list.take(MAX)
-        cache = trimmed
+        cache = trimmed.toMutableList()
         save(trimmed)
     }
 

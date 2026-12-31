@@ -21,6 +21,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import ir.ashkar.app.core.Change
 import ir.ashkar.app.core.DeviceIntegrity
 import ir.ashkar.app.core.SnapshotStore
 import kotlinx.coroutines.CoroutineScope

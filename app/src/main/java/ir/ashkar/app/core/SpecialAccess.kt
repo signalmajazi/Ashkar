@@ -27,6 +27,9 @@ data class SpecialSets(
 /** کشف و گزارش دسترسی‌های ویژهٔ گوشی */
 object SpecialAccess {
 
+    /** رشتهٔ op نصب از منابع ناشناس (در SDK به‌صورت ثابت عمومی نیست) */
+    private const val OPSTR_REQUEST_INSTALL_PACKAGES = "android:request_install_packages"
+
     fun accessibilityPackages(ctx: Context): Set<String> {
         val out = mutableSetOf<String>()
         try {
@@ -99,7 +102,7 @@ object SpecialAccess {
         for ((uid, pkg) in packages) {
             if (pkg == ctx.packageName) continue
             if (checkOp(ctx, AppOpsManager.OPSTR_SYSTEM_ALERT_WINDOW, uid, pkg)) overlay.add(pkg)
-            if (checkOp(ctx, AppOpsManager.OPSTR_REQUEST_INSTALL_PACKAGES, uid, pkg)) install.add(pkg)
+            if (checkOp(ctx, OPSTR_REQUEST_INSTALL_PACKAGES, uid, pkg)) install.add(pkg)
             if (checkOp(ctx, AppOpsManager.OPSTR_GET_USAGE_STATS, uid, pkg)) usage.add(pkg)
         }
         return SpecialSets(
@@ -116,7 +119,7 @@ object SpecialAccess {
         val intent = when (key) {
             "accessibility" -> Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)
             "notification" -> Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)
-            "admin" -> Intent(Settings.ACTION_DEVICE_ADMIN_SETTINGS)
+            "admin" -> Intent(Settings.ACTION_SECURITY_SETTINGS)
             "overlay" -> Intent(
                 Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
                 Uri.parse("package:" + ctx.packageName)

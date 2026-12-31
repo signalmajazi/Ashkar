@@ -56,6 +56,18 @@ fun AccessScreen(state: AppState, scope: CoroutineScope) {
         if (scan == null) emptyList()
         else SpecialAccess.build(ctx, scan.sets, scan.packages)
     }
+    val dangerous = remember(scan) {
+        if (scan == null) emptyList()
+        else {
+            val map = mutableMapOf<String, MutableList<AppEntry>>()
+            for (a in scan.apps) {
+                for (p in a.dangerous) {
+                    map.getOrPut(p) { mutableListOf() }.add(a)
+                }
+            }
+            map.entries.sortedByDescending { it.value.size }
+        }
+    }
 
     LazyColumn(
         Modifier.fillMaxSize(),
@@ -93,15 +105,6 @@ fun AccessScreen(state: AppState, scope: CoroutineScope) {
                 }
             }
         } else {
-            val dangerous = remember(scan) {
-                val map = mutableMapOf<String, MutableList<AppEntry>>()
-                for (a in scan.apps) {
-                    for (p in a.dangerous) {
-                        map.getOrPut(p) { mutableListOf() }.add(a)
-                    }
-                }
-                map.entries.sortedByDescending { it.value.size }
-            }
             if (dangerous.isEmpty()) {
                 item { EmptyBox("هیچ برنامه‌ای مجوز حساس درخواست نکرده است") }
             }

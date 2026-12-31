@@ -48,7 +48,7 @@ object StorageCleaner {
         val out = mutableListOf<AppStorage>()
         if (Build.VERSION.SDK_INT < 26) return out
         val sm = ctx.getSystemService(Context.STORAGE_STATS_SERVICE) as? StorageStatsManager ?: return out
-        val volume = try {
+        val volume: java.util.UUID = try {
             (ctx.getSystemService(Context.STORAGE_SERVICE) as StorageManager).getStorageVolume(
                 Environment.getDataDirectory()
             )?.uuid ?: StorageManager.UUID_DEFAULT
@@ -65,7 +65,7 @@ object StorageCleaner {
                 val s = AppStorage(
                     pkg = app.pkg,
                     label = app.label,
-                    codeBytes = if (Build.VERSION.SDK_INT >= 34) stats.appBytes else stats.codeBytes,
+                    codeBytes = stats.appBytes,
                     dataBytes = stats.dataBytes,
                     cacheBytes = stats.cacheBytes
                 )
