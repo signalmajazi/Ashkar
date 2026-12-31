@@ -24,8 +24,15 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: نصب ابزارهای Android SDK
-        uses: android-actions/setup-android@v3
+      - name: آماده‌سازی Android SDK
+        run: |
+          echo "ANDROID_HOME=$ANDROID_HOME"
+          SDKM="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          if [ -x "$SDKM" ]; then
+            yes | "$SDKM" --licenses > /dev/null 2>&1 || true
+            "$SDKM" "platforms;android-35" "build-tools;34.0.0" 2>&1 | tail -5
+          fi
+          ls "$ANDROID_HOME/platforms"
 
       - name: نصب Gradle
         uses: gradle/actions/setup-gradle@v4
