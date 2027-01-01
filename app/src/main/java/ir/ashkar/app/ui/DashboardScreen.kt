@@ -10,6 +10,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.*
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
@@ -18,16 +19,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ir.ashkar.app.core.Change
-import ir.ashkar.app.core.DeviceIntegrity
 import ir.ashkar.app.core.SnapshotStore
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -49,18 +49,26 @@ fun fullTime(ts: Long): String =
 @Composable
 fun DashboardScreen(state: AppState, scope: CoroutineScope, onToggleVpn: () -> Unit) {
     val scan = state.scan
+
+    // کش و حافظه در پس‌زمینه و فقط یک‌بار بارگذاری می‌شود تا صفحهٔ اول روان باز شود
+    LaunchedEffect(state.scan != null) {
+        if (state.scan != null && state.storage.isEmpty() && !state.loadingStorage) {
+            state.loadStorage(scope)
+        }
+    }
+
     LazyColumn(
         Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 20.dp)
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp)
     ) {
         item {
             AshkarHeader(
                 title = "آشکار",
-                subtitle = "هر چه در گوشی پنهان است، می‌بینم"
+                subtitle = "گوشی‌ات را سالم و سریع نگه دار"
             ) {
                 MiniButton(
-                    text = if (state.scanning) "در حال اسکن…" else "اسکن دوباره",
-                    icon = Icons.Rounded.Refresh,
+                    text = if (state.scanning) "در حال اسکن…" else "اسکن سریع",
+                    icon = Icons.Rounded.Bolt,
                     tint = NG.Teal
                 ) { state.scanAll(scope) }
             }
@@ -87,94 +95,22 @@ fun DashboardScreen(state: AppState, scope: CoroutineScope, onToggleVpn: () -> U
             }
         }
 
-        item {
-            ScoreCard(state)
-        }
+        item { HeroCard(state, scope) }
+
+        item { CacheCard(state, scope) }
 
         item {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                MetricCard(
-                    label = "برنامه‌های خطرناک",
-                    value = "${state.riskyCount}",
-                    foot = "امتیاز ریسک ۵۰ به بالا",
-                    icon = Icons.Rounded.Warning,
-                    tone = if (state.riskyCount > 0) NG.Danger else NG.Ok,
-                    modifier = Modifier.weight(1f)
-                )
-                MetricCard(
-                    label = "مشکوک یا پنهان",
-                    value = "${state.suspiciousCount}",
-                    foot = "${state.hiddenCount} برنامه بدون آیکون",
-                    icon = Icons.Rounded.VisibilityOff,
-                    tone = if (state.suspiciousCount > 0) NG.Amber else NG.Ok,
-                    modifier = Modifier.weight(1f)
-                )
-            }
-            Spacer(Modifier.height(10.dp))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                val bad = state.integrity.count { !it.ok }
-                MetricCard(
-                    label = "سلامت دستگاه",
-                    value = "${state.integrity.size - bad}/${state.integrity.size}",
-                    foot = if (bad == 0) "همه چیز مرتب است" else "$bad مورد نیاز به بررسی",
-                    icon = Icons.Rounded.HealthAndSafety,
-                    tone = if (bad == 0) NG.Ok else NG.Amber,
-                    modifier = Modifier.weight(1f)
-                )
-                MetricCard(
-                    label = "کل برنامه‌ها",
-                    value = "${scan?.apps?.size ?: 0}",
-                    foot = "آخرین اسکن: ${timeAgo(state.lastScan)}",
-                    icon = Icons.Rounded.Apps,
-                    tone = NG.Blue,
-                    modifier = Modifier.weight(1f)
-                )
-            }
+            SectionTitle("دسترسی سریع")
+            QuickTiles(state, scope, onToggleVpn)
         }
 
-        item { Spacer(Modifier.height(12.dp)) }
-
-        item {
-            NgCard(title = "اقدام‌های سریع", icon = Icons.Rounded.Bolt) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    PrimaryButton(
-                        text = if (state.vpnOn) "پایش شبکه روشن است" else "روشن کردن پایش شبکه",
-                        icon = Icons.Rounded.VpnLock,
-                        modifier = Modifier.weight(1f)
-                    ) { onToggleVpn() }
-                }
-                Spacer(Modifier.height(10.dp))
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    GhostButton(
-                        text = "ثبت وضعیت و بررسی تغییرها",
-                        icon = Icons.Rounded.PhotoCamera,
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        state.scanAll(scope, record = true)
-                        state.message = "وضعیت تازه ثبت شد؛ تغییرها در بخش تاریخچه دیده می‌شود"
-                    }
-                }
-                Spacer(Modifier.height(10.dp))
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    GhostButton(
-                        text = "پاک‌ساز",
-                        icon = Icons.Rounded.CleaningServices,
-                        modifier = Modifier.weight(1f)
-                    ) { state.sub = MoreSub.Cleaner }
-                    GhostButton(
-                        text = "تاریخچه",
-                        icon = Icons.Rounded.History,
-                        modifier = Modifier.weight(1f)
-                    ) { state.sub = MoreSub.History }
-                }
-            }
-        }
+        item { Spacer(Modifier.height(6.dp)) }
 
         item {
             NgCard(title = "گزارش هفتگی", icon = Icons.Rounded.DateRange) {
                 Text(
                     SnapshotStore.weeklySummary(),
-                    fontSize = 13.sp,
+                    fontSize = 12.5.sp,
                     color = NG.Text,
                     fontWeight = FontWeight.Medium
                 )
@@ -204,7 +140,7 @@ fun DashboardScreen(state: AppState, scope: CoroutineScope, onToggleVpn: () -> U
         if (integ.isEmpty()) {
             item { EmptyBox("در حال بررسی سلامت دستگاه…") }
         } else {
-            items(integ, key = { it.title }) { it ->
+            items(integ.take(4), key = { it.title }) { it ->
                 NgCard {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Box(
@@ -226,19 +162,31 @@ fun DashboardScreen(state: AppState, scope: CoroutineScope, onToggleVpn: () -> U
                         Spacer(Modifier.width(11.dp))
                         Column(Modifier.weight(1f)) {
                             Text(it.title, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = NG.Text)
-                            Text(it.detail, fontSize = 11.5.sp, color = NG.Muted)
+                            Text(it.detail, fontSize = 11.sp, color = NG.Muted, maxLines = 2, overflow = TextOverflow.Ellipsis)
                         }
                     }
+                }
+            }
+            if (integ.size > 4) {
+                item {
+                    GhostButton(
+                        text = "همهٔ ${integ.size} بررسی سلامت",
+                        icon = Icons.Rounded.HealthAndSafety,
+                        modifier = Modifier.fillMaxWidth()
+                    ) { state.sub = MoreSub.Integrity }
                 }
             }
         }
     }
 }
 
+/** کارت اصلی: امتیاز امنیتی به‌صورت حلقهٔ درصدی به سبک پاک‌سازهای گوشی */
 @Composable
-fun ScoreCard(state: AppState) {
-    val shape = RoundedCornerShape(24.dp)
+fun HeroCard(state: AppState, scope: CoroutineScope) {
+    val shape = RoundedCornerShape(26.dp)
     val tone = state.scoreTone
+    val ready = state.scan != null
+    val pct = if (ready) state.score.coerceIn(0, 100) else 0
     Column(
         Modifier
             .fillMaxWidth()
@@ -246,67 +194,206 @@ fun ScoreCard(state: AppState) {
             .clip(shape)
             .background(
                 Brush.linearGradient(
-                    listOf(tone.copy(alpha = 0.22f), NG.Surface2.copy(alpha = 0.92f), NG.Surface.copy(alpha = 0.9f))
+                    listOf(tone.copy(alpha = 0.20f), NG.Surface.copy(alpha = 0.95f), NG.Surface2.copy(alpha = 0.92f))
                 )
             )
-            .border(
-                1.dp,
-                Brush.linearGradient(listOf(tone.copy(alpha = 0.55f), NG.Line)),
-                shape
-            )
-            .padding(20.dp)
+            .border(1.dp, Brush.linearGradient(listOf(tone.copy(alpha = 0.5f), NG.Line)), shape)
+            .padding(18.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text("امتیاز امنیتی گوشی", fontSize = 12.5.sp, color = NG.Muted, fontWeight = FontWeight.Bold)
-                Spacer(Modifier.height(4.dp))
-                Row(verticalAlignment = Alignment.Bottom) {
+            Box(Modifier.size(98.dp), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator(
+                    progress = { pct / 100f },
+                    modifier = Modifier.fillMaxSize(),
+                    color = tone,
+                    trackColor = NG.Line,
+                    strokeWidth = 8.dp
+                )
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(
-                        if (state.scan == null) "—" else "${state.score}",
-                        fontSize = 46.sp,
-                        fontWeight = FontWeight.Bold,
+                        if (ready) "$pct" else "—",
+                        fontSize = 30.sp,
+                        fontWeight = FontWeight.Black,
                         color = NG.Text
                     )
-                    Spacer(Modifier.width(6.dp))
-                    Text(
-                        "از ۱۰۰",
-                        fontSize = 12.sp,
-                        color = NG.Muted,
-                        modifier = Modifier.padding(bottom = 9.dp)
-                    )
+                    Text("از ۱۰۰", fontSize = 9.5.sp, color = NG.Muted)
                 }
-                StatusChip(
-                    text = if (state.scan == null) "در حال بررسی" else state.scoreLabel,
-                    tone = if (state.scan == null) NG.Muted else tone,
-                    icon = Icons.Rounded.Security
-                )
             }
-            if (state.scanning) {
-                androidx.compose.material3.CircularProgressIndicator(
-                    color = NG.Teal,
-                    strokeWidth = 3.dp,
-                    modifier = Modifier.size(38.dp)
+            Spacer(Modifier.width(16.dp))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    if (ready) state.scoreLabel else if (state.scanning) "در حال اسکن…" else "آماده برای اسکن",
+                    fontSize = 16.sp, fontWeight = FontWeight.Bold, color = NG.Text
                 )
-            } else {
-                Box(
-                    Modifier
-                        .size(64.dp)
-                        .clip(CircleShape)
-                        .background(tone.copy(alpha = 0.16f))
-                        .border(1.dp, tone.copy(alpha = 0.4f), CircleShape),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(Icons.Rounded.Shield, null, tint = tone, modifier = Modifier.size(32.dp))
+                Spacer(Modifier.height(3.dp))
+                Text(
+                    when {
+                        ready -> "${state.riskyCount} برنامهٔ پرخطر • ${state.suspiciousCount} مشکوک • ${state.scan?.apps?.size ?: 0} برنامه"
+                        else -> "برای دیدن وضعیت گوشی یک اسکن سریع بزنید"
+                    },
+                    fontSize = 11.sp, color = NG.Muted, maxLines = 2, overflow = TextOverflow.Ellipsis
+                )
+                Spacer(Modifier.height(8.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    StatusChip(
+                        text = if (state.vpnOn) "پایش شبکه فعال" else "پایش شبکه خاموش",
+                        tone = if (state.vpnOn) NG.Ok else NG.Muted,
+                        icon = Icons.Rounded.VpnLock,
+                        compact = true
+                    )
                 }
             }
         }
-        Spacer(Modifier.height(14.dp))
-        NgProgress(percent = 100 - state.score, height = 10.dp)
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(12.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            PrimaryButton(
+                text = if (state.scanning) "در حال اسکن…" else "اسکن سریع",
+                icon = Icons.Rounded.Bolt,
+                enabled = !state.scanning,
+                modifier = Modifier.weight(1f)
+            ) { state.scanAll(scope) }
+            GhostButton(
+                text = "ثبت وضعیت",
+                icon = Icons.Rounded.PhotoCamera,
+                modifier = Modifier.weight(1f)
+            ) {
+                state.scanAll(scope = scope, record = true)
+                state.message = "وضعیت تازه ثبت شد"
+            }
+        }
+    }
+}
+
+/** کارت کش و حافظه به سبک پاک‌ساز MIUI */
+@Composable
+fun CacheCard(state: AppState, scope: CoroutineScope) {
+    val shape = RoundedCornerShape(22.dp)
+    val info = state.storageInfo
+    val cache = state.totalCache
+    val usedPct = if (info.total > 0L) info.usedPercent else 0
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .padding(bottom = 12.dp)
+            .clip(shape)
+            .background(NG.Surface.copy(alpha = 0.94f))
+            .border(1.dp, NG.Line, shape)
+            .padding(16.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                Modifier
+                    .size(42.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(NG.Cyan.copy(alpha = 0.15f))
+                    .border(1.dp, NG.Cyan.copy(alpha = 0.3f), RoundedCornerShape(14.dp)),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(Icons.Rounded.CleaningServices, null, tint = NG.Cyan, modifier = Modifier.size(22.dp))
+            }
+            Spacer(Modifier.width(11.dp))
+            Column(Modifier.weight(1f)) {
+                Text("کش و حافظهٔ گوشی", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = NG.Text)
+                Text(
+                    when {
+                        state.loadingStorage -> "در حال اسکن کش برنامه‌ها…"
+                        cache > 0L -> "کش قابل پاک‌سازی: ${bytesText(cache)}"
+                        state.storage.isEmpty() -> "برای دیدن کش برنامه‌ها اسکن کنید"
+                        else -> "کش برنامه‌ها: ${bytesText(cache)}"
+                    },
+                    fontSize = 11.sp, color = NG.Muted
+                )
+            }
+            MiniButton("تازه‌سازی", Icons.Rounded.Refresh, NG.Teal) { state.loadStorage(scope) }
+        }
+        if (info.total > 0L) {
+            Spacer(Modifier.height(12.dp))
+            Row(verticalAlignment = Alignment.Bottom) {
+                Text("$usedPct٪", fontSize = 24.sp, fontWeight = FontWeight.Black, color = NG.Text)
+                Spacer(Modifier.width(6.dp))
+                Text(
+                    "فضای استفاده‌شده • ${bytesText(info.used)} از ${bytesText(info.total)}",
+                    fontSize = 11.sp, color = NG.Muted, modifier = Modifier.padding(bottom = 4.dp)
+                )
+            }
+            Spacer(Modifier.height(8.dp))
+            NgProgress(usedPct, 9.dp)
+        }
+        Spacer(Modifier.height(12.dp))
+        PrimaryButton(
+            text = if (cache > 0L) "پاک‌سازی کش (${bytesText(cache)})" else "باز کردن پاک‌ساز",
+            icon = Icons.Rounded.AutoDelete,
+            modifier = Modifier.fillMaxWidth()
+        ) { state.sub = MoreSub.Cleaner }
+    }
+}
+
+/** دسترسی سریع: کاشی‌های گرد به سبک میان‌برهای گوشی */
+@Composable
+fun QuickTiles(state: AppState, scope: CoroutineScope, onToggleVpn: () -> Unit) {
+    val tiles = listOf(
+        QuickTileData("اسکن سریع", "همهٔ برنامه‌ها", Icons.Rounded.Bolt, NG.Teal) { state.scanAll(scope) },
+        QuickTileData("پاک‌سازی کش", "حافظه و کش", Icons.Rounded.CleaningServices, NG.Cyan) { state.sub = MoreSub.Cleaner },
+        QuickTileData(
+            if (state.vpnOn) "پایش روشن" else "پایش شبکه",
+            if (state.vpnOn) "برای خاموش‌کردن بزنید" else "ردیاب و فایروال",
+            Icons.Rounded.VpnLock,
+            if (state.vpnOn) NG.Ok else NG.Blue
+        ) { onToggleVpn() },
+        QuickTileData("کنترل برنامه‌ها", "اینترنت و مجوز", Icons.Rounded.AdminPanelSettings, NG.Violet) { state.sub = MoreSub.Control },
+        QuickTileData("راهنمای مجوزها", "چه چیزی لازم است", Icons.Rounded.FactCheck, NG.Amber) { state.sub = MoreSub.Permissions },
+        QuickTileData("به‌روزرسانی", "نسخهٔ جدید", Icons.Rounded.SystemUpdate, NG.Blue) { state.sub = MoreSub.Update }
+    )
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        tiles.chunked(3).forEach { row ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                row.forEach { t ->
+                    QuickTile(t, Modifier.weight(1f))
+                }
+                repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
+            }
+        }
+    }
+}
+
+data class QuickTileData(
+    val title: String,
+    val desc: String,
+    val icon: ImageVector,
+    val tone: Color,
+    val onClick: () -> Unit
+)
+
+@Composable
+private fun QuickTile(t: QuickTileData, modifier: Modifier = Modifier) {
+    val shape = RoundedCornerShape(20.dp)
+    Column(
+        modifier
+            .clip(shape)
+            .background(NG.Surface2.copy(alpha = 0.94f))
+            .border(1.dp, NG.Line, shape)
+            .clickable { t.onClick() }
+            .padding(horizontal = 8.dp, vertical = 12.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Box(
+            Modifier
+                .size(40.dp)
+                .clip(RoundedCornerShape(14.dp))
+                .background(t.tone.copy(alpha = 0.16f))
+                .border(1.dp, t.tone.copy(alpha = 0.34f), RoundedCornerShape(14.dp)),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(t.icon, null, tint = t.tone, modifier = Modifier.size(21.dp))
+        }
+        Spacer(Modifier.height(7.dp))
         Text(
-            "هر چه نوار پرتر باشد، ریسک بیشتری در گوشی دیده شده است",
-            fontSize = 10.5.sp,
-            color = NG.Faint
+            t.title, fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = NG.Text,
+            textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis
+        )
+        Text(
+            t.desc, fontSize = 9.5.sp, color = NG.Muted,
+            textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis
         )
     }
 }

@@ -36,8 +36,11 @@ fun MoreScreen(state: AppState) {
 
         item {
             val entries = listOf(
+                Triple(MoreSub.Control, "کنترل برنامه‌ها", "قطع اینترنت، تعلیق، مخفی‌سازی و کنترل مجوز برنامه‌ها"),
                 Triple(MoreSub.Cleaner, "پاک‌سازی حافظه", "نمای حافظه و پاک‌کردن کش مجاز"),
                 Triple(MoreSub.History, "تاریخچه و تغییرها", "چه برنامه‌ای چه دسترسی‌ای را تازه گرفت"),
+                Triple(MoreSub.Permissions, "راهنمای مجوزها", "هر مجوز برای چه کاری است و چطور فعال شود"),
+                Triple(MoreSub.Update, "به‌روزرسانی برنامه", "گرفتن نسخهٔ جدید و نصب روی نسخهٔ قبلی"),
                 Triple(MoreSub.Integrity, "سلامت دستگاه", "روت، قفل صفحه، رمزنگاری و به‌روزرسانی"),
                 Triple(MoreSub.Settings, "تنظیمات", "تم، پایش شبکه و حریم خصوصی")
             )
@@ -70,8 +73,6 @@ fun MoreScreen(state: AppState) {
                     fontSize = 12.sp, color = NG.Muted
                 )
                 Spacer(Modifier.height(10.dp))
-                LabelValue("پکیج برنامه", "ir.ashkar.app")
-                Spacer(Modifier.height(6.dp))
                 LabelValue("روی دستگاه", "بدون ابر، بدون حساب کاربری")
                 Spacer(Modifier.height(6.dp))
                 LabelValue("محدودیت واقعی", "بدون روت، مجوز برنامه‌ها خودکار لغو نمی‌شود")

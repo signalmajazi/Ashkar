@@ -194,11 +194,9 @@ object AppScanner {
         ) risk += 3
         risk = risk.coerceIn(0, 100)
 
-        val icon: Drawable? = try {
-            ai.loadIcon(pm)
-        } catch (_: Exception) {
-            null
-        }
+        // آیکون‌ها عمداً در اسکن خوانده نمی‌شوند؛ هر برنامه فقط وقتی در فهرست دیده شود
+        // آیکونش با تأخیر و روی رشتهٔ پس‌زمینه بارگذاری می‌شود (سرعت باز شدن و اسکن)
+        val icon: Drawable? = null
 
         return AppEntry(
             pkg = pkg,

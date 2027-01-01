@@ -31,6 +31,8 @@ import ir.ashkar.app.core.*
 import ir.ashkar.app.net.AshkarVpnService
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -57,6 +59,9 @@ enum class Tab(val label: String, val icon: ImageVector) {
 enum class MoreSub(val title: String, val icon: ImageVector) {
     None("", Icons.Rounded.MoreHoriz),
     Cleaner("پاک‌ساز حافظه", Icons.Rounded.CleaningServices),
+    Control("کنترل برنامه‌ها", Icons.Rounded.AdminPanelSettings),
+    Permissions("راهنمای مجوزها", Icons.Rounded.VerifiedUser),
+    Update("به‌روزرسانی برنامه", Icons.Rounded.SystemUpdate),
     History("تاریخچه و تغییرها", Icons.Rounded.History),
     Settings("تنظیمات", Icons.Rounded.Settings),
     Integrity("سلامت دستگاه", Icons.Rounded.Lock)
@@ -95,23 +100,46 @@ class AppState(val ctx: Context) {
     var appFilter by mutableStateOf("all")
     var appQuery by mutableStateOf("")
 
+    /** راهنمای مجوزهای اولیه تا وقتی کاربر کاملش نکند نمایش داده می‌شود */
+    var showOnboarding by mutableStateOf(!Prefs.onboardingDone)
+
+    /** لانچر مجوز اعلان از لایهٔ UI در اینجا ثبت می‌شود */
+    var askNotif: (() -> Unit)? = null
+    fun askNotifications() {
+        askNotif?.invoke()
+    }
+
+    private data class ScanBundle(
+        val res: ScanResult,
+        val integ: List<IntegrityItem>,
+        val usage: Boolean,
+        val changes: List<Change>,
+        val weekly: List<Change>
+    )
+
     fun scanAll(scope: CoroutineScope, record: Boolean = false) {
         if (scanning) return
         scanning = true
         scope.launch {
-            val res = withContext(Dispatchers.IO) { AppScanner.scan(ctx) }
-            val integ = withContext(Dispatchers.IO) { DeviceIntegrity.scan(ctx) }
-            val usage = withContext(Dispatchers.IO) { SpecialAccess.hasUsageAccess(ctx) }
-            val hadSnap = withContext(Dispatchers.IO) { SnapshotStore.load().isNotEmpty() }
-            val ch = withContext(Dispatchers.IO) {
-                if (record || !hadSnap) SnapshotStore.record(res) else emptyList()
+            // همهٔ بخش‌های اسکن هم‌زمان و بیرون از رشتهٔ اصلی اجرا می‌شوند تا باز شدن برنامه روان بماند
+            val bundle = withContext(Dispatchers.IO) {
+                coroutineScope {
+                    val appDef = async { AppScanner.scan(ctx) }
+                    val integDef = async { DeviceIntegrity.scan(ctx) }
+                    val usageDef = async { SpecialAccess.hasUsageAccess(ctx) }
+                    val snapDef = async { SnapshotStore.load().isNotEmpty() }
+                    val res = appDef.await()
+                    val hadSnap = snapDef.await()
+                    val ch = if (record || !hadSnap) SnapshotStore.record(res) else emptyList()
+                    val wk = SnapshotStore.weeklyChanges()
+                    ScanBundle(res, integDef.await(), usageDef.await(), ch, wk)
+                }
             }
-            val wk = withContext(Dispatchers.IO) { SnapshotStore.weeklyChanges() }
-            scan = res
-            integrity = integ
-            hasUsage = usage
-            changes = ch
-            weekly = wk
+            scan = bundle.res
+            integrity = bundle.integ
+            hasUsage = bundle.usage
+            changes = bundle.changes
+            weekly = bundle.weekly
             lastScan = System.currentTimeMillis()
             scanning = false
         }
@@ -121,10 +149,15 @@ class AppState(val ctx: Context) {
         val apps = scan?.apps ?: return
         loadingStorage = true
         scope.launch {
-            val info = withContext(Dispatchers.IO) { StorageCleaner.overview() }
-            val list = withContext(Dispatchers.IO) { StorageCleaner.perApp(ctx, apps) }
-            storageInfo = info
-            storage = list
+            val pair = withContext(Dispatchers.IO) {
+                coroutineScope {
+                    val a = async { StorageCleaner.overview() }
+                    val b = async { StorageCleaner.perApp(ctx, apps) }
+                    a.await() to b.await()
+                }
+            }
+            storageInfo = pair.first
+            storage = pair.second
             loadingStorage = false
         }
     }
@@ -133,10 +166,15 @@ class AppState(val ctx: Context) {
         val apps = scan?.apps ?: return
         loadingNet = true
         scope.launch {
-            val totalsNow = withContext(Dispatchers.IO) { NetworkMonitor.totalsSinceBoot() }
-            val list = withContext(Dispatchers.IO) { NetworkMonitor.perApp(ctx, apps, netDays) }
-            totals = totalsNow
-            netApps = list
+            val pair = withContext(Dispatchers.IO) {
+                coroutineScope {
+                    val a = async { NetworkMonitor.totalsSinceBoot() }
+                    val b = async { NetworkMonitor.perApp(ctx, apps, netDays) }
+                    a.await() to b.await()
+                }
+            }
+            totals = pair.first
+            netApps = pair.second
             loadingNet = false
         }
     }
@@ -144,6 +182,9 @@ class AppState(val ctx: Context) {
     fun refreshDns() {
         dns = DnsLog.load()
     }
+
+    /** مجموع کش دیده‌شدهٔ همهٔ برنامه‌ها */
+    val totalCache: Long get() = storage.sumOf { it.cacheBytes }
 
     val riskyCount: Int get() = scan?.apps?.count { it.isRisky } ?: 0
     val suspiciousCount: Int get() = scan?.apps?.count { it.isSuspicious } ?: 0
@@ -207,6 +248,13 @@ fun AshkarApp(state: AppState, scope: CoroutineScope) {
     val notifLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { startVpn(ctx) }
+    state.askNotif = {
+        if (Build.VERSION.SDK_INT >= 33) {
+            notifLauncher.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+        } else {
+            SpecialAccess.openSettings(ctx, "notification")
+        }
+    }
 
     fun beginVpn() {
         if (Build.VERSION.SDK_INT >= 33) {
@@ -243,8 +291,13 @@ fun AshkarApp(state: AppState, scope: CoroutineScope) {
         while (true) {
             state.vpnOn = AshkarVpnService.running
             if (state.tab == Tab.Net) state.refreshDns()
-            delay(1200)
+            delay(2500)
         }
+    }
+
+    if (state.showOnboarding) {
+        OnboardingScreen(state, onToggleVpn = { toggleVpn() }) { state.showOnboarding = false }
+        return
     }
 
     Box(Modifier.fillMaxSize()) {
@@ -256,6 +309,9 @@ fun AshkarApp(state: AppState, scope: CoroutineScope) {
                 when {
                     app != null -> AppDetailScreen(state, app, scope)
                     sub == MoreSub.Cleaner -> CleanerScreen(state, scope)
+                    sub == MoreSub.Control -> ControlScreen(state, scope) { toggleVpn() }
+                    sub == MoreSub.Permissions -> PermissionGuideScreen(state, onToggleVpn = { toggleVpn() })
+                    sub == MoreSub.Update -> UpdateScreen(state, scope)
                     sub == MoreSub.History -> HistoryScreen(state, scope)
                     sub == MoreSub.Settings -> SettingsScreen(state, scope)
                     sub == MoreSub.Integrity -> IntegrityScreen(state, scope)

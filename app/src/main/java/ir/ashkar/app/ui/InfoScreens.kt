@@ -120,7 +120,7 @@ fun SettingsScreen(state: AppState, scope: CoroutineScope) {
                 }
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    "ظاهر شیشه‌ای تیره پیش‌فرض است؛ نسخهٔ روشن هم همان چیدمان را با رنگ‌های روشن‌تر دارد.",
+                    "ظاهر شیشه‌ای روشن پیش‌فرض است؛ می‌توانید ظاهر تیره یا هماهنگ با گوشی را هم انتخاب کنید.",
                     fontSize = 11.sp, color = NG.Muted
                 )
             }
@@ -179,7 +179,7 @@ fun SettingsScreen(state: AppState, scope: CoroutineScope) {
         item {
             NgCard(title = "درباره", icon = Icons.Rounded.Info) {
                 Text(
-                    "آشکار نسخهٔ ۱٫۰ — ابزار امنیت و حریم خصوصی گوشی، ساخته‌شده با Kotlin و Jetpack Compose.",
+                    "آشکار نسخهٔ ${ir.ashkar.app.BuildConfig.VERSION_NAME} — ابزار امنیت و حریم خصوصی گوشی.",
                     fontSize = 12.sp, color = NG.Muted
                 )
             }
