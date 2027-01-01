@@ -2,7 +2,9 @@
 <resources>
     <string name="app_name">آشکار</string>
     <string name="vpn_channel_name">پایش شبکه</string>
-    <string name="vpn_channel_desc">نشانگر فعال بودن پایشگر DNS آشکار</string>
-    <string name="vpn_notification_title">آشکار — پایشگر DNS فعال است</string>
+    <string name="vpn_channel_desc">نشانگر فعال بودن پایشگر DNS و فایروال آشکار</string>
+    <string name="vpn_notification_title">آشکار — پایشگر شبکه فعال است</string>
     <string name="vpn_notification_text">دامنه‌های درخواستی برنامه‌ها بررسی می‌شوند</string>
+    <string name="device_admin_label">مدیر دستگاه آشکار</string>
+    <string name="device_admin_desc">برای لغو یا دادن مجوز برنامه‌ها، تعلیق و مخفی‌سازی آن‌ها</string>
 </resources>
