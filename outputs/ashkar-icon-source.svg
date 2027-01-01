@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="108" height="108" viewBox="0 0 108 108">
+  <rect x="0" y="0" width="108" height="108" fill="#083B4A"/>
+  <path d="M27,36 L27,30 Q27,27 30,27 L36,27 L36,30.5 L30.5,30.5 L30.5,36 Z" fill="#FFFFFF" fill-opacity="0.4000"/>
+  <path d="M81,36 L81,30 Q81,27 78,27 L72,27 L72,30.5 L77.5,30.5 L77.5,36 Z" fill="#FFFFFF" fill-opacity="0.4000"/>
+  <path d="M27,72 L27,78 Q27,81 30,81 L36,81 L36,77.5 L30.5,77.5 L30.5,72 Z" fill="#FFFFFF" fill-opacity="0.4000"/>
+  <path d="M81,72 L81,78 Q81,81 78,81 L72,81 L72,77.5 L77.5,77.5 L77.5,72 Z" fill="#FFFFFF" fill-opacity="0.4000"/>
+  <path d="M54,30 L78,39 L78,55 C78,69.5 68,80.5 54,86 C40,80.5 30,69.5 30,55 L30,39 Z" fill="#1FD6C4"/>
+  <path d="M54,35.5 L73,42.7 L73,55 C73,66.6 65,75.3 54,79.8 C43,75.3 35,66.6 35,55 L35,42.7 Z" fill="#062A35"/>
+  <path d="M54,44 A12.5,12.5 0 1,1 53.99,44 Z" fill="none" stroke="#38E8D8" stroke-width="2.4" stroke-linejoin="round"/>
+  <path d="M54,47.5 C47.5,47.5 42.5,52 39.5,56.5 C42.5,61 47.5,65.5 54,65.5 C60.5,65.5 65.5,61 68.5,56.5 C65.5,52 60.5,47.5 54,47.5 Z" fill="#EAFBFF"/>
+  <path d="M54,51.2 A5.3,5.3 0 1,1 53.99,51.2 Z" fill="#0A87A6"/>
+  <path d="M54,54 A2.6,2.6 0 1,1 53.99,54 Z" fill="#04141C"/>
+  <path d="M61.5,49.5 A2.1,2.1 0 1,1 61.49,49.5 Z" fill="#FFB020"/>
+</svg>
