@@ -130,12 +130,12 @@ object JunkScanner {
         return out.distinct()
     }
 
-    private fun walk(dir: File, onFile: (File) -> Unit, depth: Int = 0) {
+    private fun walk(dir: File, depth: Int = 0, onFile: (File) -> Unit) {
         if (depth > 8) return
         try {
             val kids = dir.listFiles() ?: return
             for (k in kids) {
-                if (k.isDirectory) walk(k, onFile, depth + 1) else onFile(k)
+                if (k.isDirectory) walk(k, depth + 1, onFile) else onFile(k)
             }
         } catch (_: Exception) {
         }

@@ -53,6 +53,12 @@ fun fullTime(ts: Long): String =
 @Composable
 fun DashboardScreen(state: AppState, scope: CoroutineScope, onToggleVpn: () -> Unit) {
     val scan = state.scan
+    val hiddenApps = remember(scan) {
+        scan?.apps?.filter { it.hidden.isNotEmpty() } ?: emptyList()
+    }
+    val risky = remember(scan) {
+        scan?.apps?.filter { it.isRisky }?.take(4).orEmpty()
+    }
 
     // کش و حافظه در پس‌زمینه و فقط یک‌بار بارگذاری می‌شود تا صفحهٔ اول روان باز شود
     LaunchedEffect(state.scan != null) {
@@ -102,9 +108,6 @@ fun DashboardScreen(state: AppState, scope: CoroutineScope, onToggleVpn: () -> U
 
         item { HeroCard(state, scope) }
 
-        val hiddenApps = remember(scan) {
-            scan?.apps?.filter { it.hidden.isNotEmpty() } ?: emptyList()
-        }
         if (state.scan != null) {
             item {
                 NgCard(title = "دسترسی پنهان (مسیر پشتی)", icon = Icons.Rounded.VisibilityOff) {
@@ -171,7 +174,6 @@ fun DashboardScreen(state: AppState, scope: CoroutineScope, onToggleVpn: () -> U
             }
         }
 
-        val risky = remember(scan) { scan?.apps?.filter { it.isRisky }?.take(4).orEmpty() }
         if (risky.isNotEmpty()) {
             item { SectionTitle("بیشترین ریسک") }
             items(risky, key = { it.pkg }) { app ->
