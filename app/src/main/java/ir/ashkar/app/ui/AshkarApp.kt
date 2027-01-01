@@ -115,14 +115,16 @@ class AppState(val ctx: Context) {
     private var msgGen by mutableIntStateOf(0)
 
     /** پیام کوتاه درون‌برنامه‌ای: هر پیامی که گذاشته شود بعد از چند ثانیه خودکار پاک می‌شود */
-    var message: String? by mutableStateOf(null)
+    private val messageState = mutableStateOf<String?>(null)
+    var message: String?
+        get() = messageState.value
         set(value) {
-            field = value
+            messageState.value = value
             msgGen++
             val gen = msgGen
             if (value != null) {
                 mainHandler.postDelayed({
-                    if (msgGen == gen) field = null
+                    if (msgGen == gen && messageState.value == value) messageState.value = null
                 }, 3_500L)
             }
         }

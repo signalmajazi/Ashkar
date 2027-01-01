@@ -301,6 +301,7 @@ fun ControlScreen(state: AppState, scope: CoroutineScope, onStartVpn: () -> Unit
                 expanded = expanded == app.pkg,
                 onToggleExpand = { expanded = if (expanded == app.pkg) null else app.pkg },
                 owner = owner,
+                resumeTick = state.resumeTick,
                 onBlock = { want ->
                     blocked = AppControl.setInternetBlocked(ctx, app.pkg, want)
                     vpnOn = try {
@@ -322,6 +323,7 @@ private fun ControlAppRow(
     expanded: Boolean,
     onToggleExpand: () -> Unit,
     owner: Boolean,
+    resumeTick: Int,
     onBlock: (Boolean) -> Unit
 ) {
     val ctx = LocalContext.current
@@ -407,7 +409,7 @@ private fun ControlAppRow(
 
                 // فهرست مجوزهای خطرناک به‌صورت تنبل و بیرون از رشتهٔ اصلی بارگذاری می‌شود
                 val perms by produceState<List<Pair<String, String>>>(
-                    initialValue = emptyList(), key1 = app.pkg, key2 = state.resumeTick
+                    initialValue = emptyList(), key1 = app.pkg, key2 = resumeTick
                 ) {
                     value = withContext(Dispatchers.IO) { AppControl.runtimePermissions(ctx, app.pkg) }
                 }
@@ -415,7 +417,7 @@ private fun ControlAppRow(
                     Text("مجوز حساسی درخواست نشده", fontSize = 11.sp, color = NG.Muted)
                 } else {
                     perms.forEach { (perm, _) ->
-                        PermissionControlRow(ctx, app.pkg, perm, owner, state.resumeTick)
+                        PermissionControlRow(ctx, app.pkg, perm, owner, resumeTick)
                     }
                 }
             }
