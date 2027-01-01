@@ -45,3 +45,4 @@
 | نسخه | تاریخ | اجرای ساخت | لینک دانلود | خلاصه |
 | --- | --- | --- | --- | --- |
 | v1.0.0 | 2026-12-31 | — | https://github.com/signalmajazi/Ashkar/releases/download/v1.0.0/app-debug.apk | نسخهٔ اولیه |
+| v2.0.11 | 2027-01-01 | https://github.com/signalmajazi/Ashkar/actions/runs/53106569335 | https://github.com/signalmajazi/Ashkar/releases/download/v2.0.11/ashkar-universal-v2.0.11.apk | رفع خطای نام‌گذاری APK در مرحلهٔ بررسی امضا  |
