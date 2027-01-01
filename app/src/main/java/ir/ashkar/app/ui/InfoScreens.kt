@@ -212,9 +212,16 @@ private fun LockSettingsCard(state: AppState) {
                     Prefs.lockEnabled = v
                     if (v) {
                         Prefs.lockBiometric = bio && bioOk
-                        state.locked = !hasPin || !bioOk
+                        if (!hasPin) bio = Prefs.lockBiometric
+                        // همان لحظه قفل را نشان بده تا کاربر درستی ورود را ببیند
+                        Prefs.lockBgAt = System.currentTimeMillis()
+                        Prefs.lockActive = true
+                        state.locked = true
                         state.message = "قفل برنامه فعال شد"
                     } else {
+                        Prefs.lockActive = false
+                        Prefs.lockBgAt = 0L
+                        state.locked = false
                         state.message = "قفل برنامه خاموش شد"
                     }
                 }
@@ -234,12 +241,14 @@ private fun LockSettingsCard(state: AppState) {
                 }
                 Spacer(Modifier.width(10.dp))
                 GlassSwitch(bio && bioOk) { v ->
-                    if (bioOk) {
-                        bio = v
-                        Prefs.lockBiometric = v
-                        state.message = if (v) "باز کردن با اثر انگشت فعال شد" else "اثر انگشت خاموش شد"
-                    } else {
-                        state.message = "اثر انگشت روی این گوشی در دسترس نیست"
+                    when {
+                        !bioOk -> state.message = "اثر انگشت روی این گوشی در دسترس نیست"
+                        !v && !hasPin -> state.message = "برای خاموش‌کردن اثر انگشت، اول رمز عددی تعیین کنید"
+                        else -> {
+                            bio = v
+                            Prefs.lockBiometric = v
+                            state.message = if (v) "باز کردن با اثر انگشت فعال شد" else "اثر انگشت خاموش شد"
+                        }
                     }
                 }
             }
@@ -253,12 +262,17 @@ private fun LockSettingsCard(state: AppState) {
                     icon = Icons.Rounded.Password,
                     modifier = Modifier.weight(1f)
                 ) { showPin = true }
-                if (hasPin) {
+                if (hasPin || bioOk) {
                     GhostButton(
                         text = "قفل کن",
                         icon = Icons.Rounded.Lock,
                         modifier = Modifier.weight(1f)
-                    ) { state.locked = true }
+                    ) {
+                        // نشانگر ماندگار تا قفل حتی بعد از بستن برنامه باقی بماند
+                        Prefs.lockBgAt = System.currentTimeMillis()
+                        Prefs.lockActive = true
+                        state.locked = true
+                    }
                 }
             }
             Spacer(Modifier.height(8.dp))

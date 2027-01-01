@@ -39,6 +39,7 @@ fun MoreScreen(state: AppState) {
         item {
             val entries = listOf(
                 Triple(MoreSub.Control, "کنترل برنامه‌ها", "قطع اینترنت، تعلیق، مخفی‌سازی و کنترل مجوز برنامه‌ها"),
+                Triple(MoreSub.Threat, "اسکن بدافزار و باج‌افزار", "بررسی برنامه‌ها و گوشی برای بدافزار، جاسوس‌افزار و باج‌افزار"),
                 Triple(MoreSub.Cleaner, "پاک‌ساز حافظه", "نمای حافظه و پاک‌کردن فقط کش برنامه‌ها"),
                 Triple(MoreSub.Battery, "مصرف باتری", "کدام برنامه بیشتر باتری گوشی را مصرف می‌کند"),
                 Triple(MoreSub.Internet, "مصرف اینترنت", "مصرف وای‌فای و دادهٔ همراه هر برنامه"),

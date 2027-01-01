@@ -157,6 +157,37 @@ object DeviceIntegrity {
             )
         )
 
+        // دسترسی‌های ویژهٔ پرخطر
+        val sets = try {
+            SpecialAccess.detect(ctx, emptyList())
+        } catch (_: Exception) {
+            SpecialSets()
+        }
+        out.add(
+            IntegrityItem(
+                title = "سرویس دسترس‌پذیری",
+                detail = if (sets.accessibility.isEmpty()) "هیچ سرویس دسترس‌پذیری فعال نیست"
+                else "${sets.accessibility.size} سرویس فعال است؛ این حساس‌ترین دسترسی گوشی است",
+                ok = sets.accessibility.isEmpty()
+            )
+        )
+        out.add(
+            IntegrityItem(
+                title = "مدیر دستگاه",
+                detail = if (sets.admin.isEmpty()) "برنامه‌ای مدیر دستگاه نیست"
+                else "${sets.admin.size} برنامه مدیر دستگاه هستند؛ می‌توانند قفل یا پاک کنند",
+                ok = sets.admin.isEmpty()
+            )
+        )
+        out.add(
+            IntegrityItem(
+                title = "خواندن اعلان‌ها",
+                detail = if (sets.notification.isEmpty()) "برنامه‌ای اعلان‌ها را نمی‌خواند"
+                else "${sets.notification.size} برنامه به اعلان‌های گوشی دسترسی دارند",
+                ok = sets.notification.isEmpty()
+            )
+        )
+
         return out
     }
 }

@@ -75,4 +75,14 @@ object Prefs {
     var lockOnScreenOff: Boolean
         get() = sp.getBoolean("lock_on_screen_off", true)
         set(v) { sp.edit().putBoolean("lock_on_screen_off", v).apply() }
+
+    /** زمانی که برنامه به پس‌زمینه رفت یا صفحه خاموش شد؛ ۰ یعنی در پیش‌زمینه و باز است */
+    var lockBgAt: Long
+        get() = sp.getLong("lock_bg_at", 0L)
+        set(v) { sp.edit().putLong("lock_bg_at", v).apply() }
+
+    /** قفل صفحه باید همین حالا نمایش داده شود (ماندگار؛ فقط با بازکردن پاک می‌شود) */
+    var lockActive: Boolean
+        get() = sp.getBoolean("lock_active", false)
+        set(v) { sp.edit().putBoolean("lock_active", v).apply() }
 }
