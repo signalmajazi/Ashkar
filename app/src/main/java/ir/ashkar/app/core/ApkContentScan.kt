@@ -28,14 +28,51 @@ object ApkContentScan {
         "ransomware",
         "ransom note",
         "pay ransom",
-        "monero",
-        "bitcoin",
         "encrypted files",
         "all your files"
     )
 
-    private const val MAX_DEX = 6
-    private const val DEX_BYTES = 3L * 1024 * 1024
+    /**
+     * نشانه‌های پرارزش بدافزار بانکی، سرقت رمز یک‌بارمصرف و پنجرهٔ جعلی.
+     * فقط عبارت‌هایی که در برنامه‌های عادی کم پیدا می‌شوند اینجا هستند.
+     */
+    private val BANK_STRONG = listOf(
+        "accessibilityservice",
+        "devicepolicymanager",
+        "deviceadminreceiver",
+        "action_request_enable",
+        "sms_received_action",
+        "sms_received",
+        "keylogger",
+        "banksms",
+        "stealer"
+    )
+
+    /** نشانه‌های ضعیف‌تر که در برنامه‌های عادی هم دیده می‌شوند؛ فقط کنار نشانه‌های قوی شمرده می‌شوند */
+    private val BANK_WEAK = listOf(
+        "getinstalledpackages",
+        "windowmanager.layoutparams",
+        "system_alert_window",
+        "overlay",
+        "credential"
+    )
+
+    /** نشانه‌های درآور و پنهان‌کاری */
+    private val EVASION_KEYS = listOf(
+        "dalvik/system/dexclassloader",
+        "dalvik/system/inmemorydexclassloader",
+        "createpackagecontext",
+        "android.intent.action.package_added",
+        "android.permission.request_install_packages",
+        "setcomponentenabledsetting",
+        "setapplicationenabledsetting",
+        "hideicon",
+        "dropper",
+        "payload"
+    )
+
+    private const val MAX_DEX = 4
+    private const val DEX_BYTES = 2L * 1024 * 1024
     private const val TEXT_BYTES = 200L * 1024
     private const val CHUNK = 256 * 1024
 
@@ -58,20 +95,29 @@ object ApkContentScan {
                     ) {
                         indicators.add("ENTRY:" + e.name.substringAfterLast('/'))
                     }
+                    // فایل APK جاسازی‌شده داخل بسته = نشانهٔ درآور
+                    if (name.endsWith(".apk")) {
+                        indicators.add("ENTRY:" + e.name.substringAfterLast('/'))
+                    }
 
                     val isDex = (name.startsWith("classes") && name.endsWith(".dex"))
                     if (isDex && dexCount < MAX_DEX) {
                         dexCount++
                         try {
                             zip.getInputStream(e)?.use { ins ->
-                                search(ins, DEX_BYTES, indicators)
+                                search(ins, DEX_BYTES, indicators, RANSOM_KEYS, "KEY:")
+                                search(ins, DEX_BYTES, indicators, BANK_STRONG, "BANK:")
+                                search(ins, DEX_BYTES, indicators, BANK_WEAK, "BWK:")
+                                search(ins, DEX_BYTES, indicators, EVASION_KEYS, "EVASION:")
                             }
                         } catch (_: Exception) {
                         }
                     } else if (!isDex && e.size in 1L..TEXT_BYTES && TEXT_EXT.any { name.endsWith(it) }) {
                         try {
                             zip.getInputStream(e)?.use { ins ->
-                                search(ins, TEXT_BYTES, indicators)
+                                search(ins, TEXT_BYTES, indicators, RANSOM_KEYS, "KEY:")
+                                search(ins, TEXT_BYTES, indicators, BANK_STRONG, "BANK:")
+                                search(ins, TEXT_BYTES, indicators, BANK_WEAK, "BWK:")
                             }
                         } catch (_: Exception) {
                         }
@@ -87,11 +133,22 @@ object ApkContentScan {
             val names = indicators.filter { it.startsWith("KEY:") }.map { it.removePrefix("KEY:") }
             out.add("RANSOM:" + names.joinToString("، "))
         }
+        val bankHits = indicators.count { it.startsWith("BANK:") }
+        val weakHits = indicators.count { it.startsWith("BWK:") }
+        if (bankHits >= 3 || (bankHits >= 2 && weakHits >= 4)) {
+            out.add("BANKSUM:$bankHits")
+        }
         return Result(out)
     }
 
-    /** خواندن حداکثر [limit] بایت جریان و جست‌وجوی کلیدواژه‌های باج‌افزار */
-    private fun search(input: InputStream, limit: Long, out: MutableSet<String>) {
+    /** خواندن حداکثر [limit] بایت جریان و جست‌وجوی کلیدواژه‌های داده‌شده */
+    private fun search(
+        input: InputStream,
+        limit: Long,
+        out: MutableSet<String>,
+        keys: List<String>,
+        prefix: String
+    ) {
         var remaining = limit
         val buf = ByteArray(CHUNK)
         var carry = ByteArray(0)
@@ -108,10 +165,10 @@ object ApkContentScan {
             System.arraycopy(carry, 0, joined, 0, carry.size)
             System.arraycopy(buf, 0, joined, carry.size, n)
             val text = String(joined, Charsets.ISO_8859_1).lowercase()
-            for (k in RANSOM_KEYS) {
+            for (k in keys) {
                 if (k in text) {
-                    out.add("KEY:$k")
-                    if (out.size > 40) return
+                    out.add(prefix + k)
+                    if (out.size > 60) return
                 }
             }
             carry = if (joined.size >= 64) joined.copyOfRange(joined.size - 64, joined.size) else joined

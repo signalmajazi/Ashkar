@@ -97,7 +97,7 @@ fun SettingsScreen(state: AppState, scope: CoroutineScope) {
         item {
             AshkarHeader(
                 title = "تنظیمات",
-                subtitle = "تم، پایش شبکه و دادهٔ محلی",
+                subtitle = "تم، قفل، حریم خصوصی و دادهٔ محلی",
                 onBack = { state.sub = MoreSub.None }
             )
         }
@@ -127,18 +127,7 @@ fun SettingsScreen(state: AppState, scope: CoroutineScope) {
         }
 
         item {
-            NgCard(title = "پایش شبکه", icon = Icons.Rounded.VpnLock) {
-                Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text("پایشگر شبکه", fontSize = 12.5.sp, fontWeight = FontWeight.Bold, color = NG.Text)
-                        Text(
-                            if (state.vpnOn) "فعال است" else "خاموش است — از صفحهٔ شبکه روشن کنید",
-                            fontSize = 11.sp, color = if (state.vpnOn) NG.Ok else NG.Muted
-                        )
-                    }
-                    GlassSwitch(checked = state.vpnOn) { state.tab = Tab.Net }
-                }
-                Spacer(Modifier.height(12.dp))
+            NgCard(title = "مسدودکردن ردیاب‌ها", icon = Icons.Rounded.VpnLock) {
                 Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text("مسدودکردن دامنه‌های ردیاب", fontSize = 12.5.sp, fontWeight = FontWeight.Bold, color = NG.Text)
@@ -173,6 +162,45 @@ fun SettingsScreen(state: AppState, scope: CoroutineScope) {
                     if (state.message != null) "پیام: ${state.message}" else "آخرین کار: —",
                     fontSize = 11.sp, color = NG.Faint
                 )
+            }
+        }
+
+        item {
+            NgCard(title = "حریم خصوصی و امنیت", icon = Icons.Rounded.Security) {
+                Text(
+                    "کنترل کامل داده‌های محلی و میان‌برهای امنیتی آشکار",
+                    fontSize = 11.5.sp, color = NG.Muted
+                )
+                Spacer(Modifier.height(10.dp))
+                GhostButton(
+                    text = "حریم خصوصی",
+                    icon = Icons.Rounded.Lock,
+                    modifier = Modifier.fillMaxWidth()
+                ) { state.sub = MoreSub.Privacy }
+                Spacer(Modifier.height(8.dp))
+                GhostButton(
+                    text = "اسکن بدافزار و باج‌افزار",
+                    icon = Icons.Rounded.Security,
+                    modifier = Modifier.fillMaxWidth()
+                ) { state.sub = MoreSub.Threat }
+                Spacer(Modifier.height(8.dp))
+                GhostButton(
+                    text = "حذف برنامه‌ها",
+                    icon = Icons.Rounded.Delete,
+                    modifier = Modifier.fillMaxWidth()
+                ) { state.sub = MoreSub.Uninstall }
+                Spacer(Modifier.height(8.dp))
+                GhostButton(
+                    text = "فایل‌های APK",
+                    icon = Icons.Rounded.Android,
+                    modifier = Modifier.fillMaxWidth()
+                ) { state.sub = MoreSub.ApkFiles }
+                Spacer(Modifier.height(8.dp))
+                GhostButton(
+                    text = "سلامت دستگاه",
+                    icon = Icons.Rounded.HealthAndSafety,
+                    modifier = Modifier.fillMaxWidth()
+                ) { state.sub = MoreSub.Integrity }
             }
         }
 

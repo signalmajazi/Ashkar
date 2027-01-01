@@ -23,6 +23,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -434,16 +436,19 @@ fun LockScreen(onUnlock: () -> Unit) {
 
             if (hasPin) {
                 Spacer(Modifier.height(22.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                    repeat(LOCK_PIN_LEN) { i ->
-                        val filled = i < pin.length
-                        Box(
-                            Modifier
-                                .size(16.dp)
-                                .clip(CircleShape)
-                                .background(if (filled) NG.Teal else NG.Glass2)
-                                .border(1.dp, if (filled) NG.Teal else NG.Line2, CircleShape)
-                        )
+                // نقطه‌های رمز از چپ به راست پر می‌شوند
+                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                        repeat(LOCK_PIN_LEN) { i ->
+                            val filled = i < pin.length
+                            Box(
+                                Modifier
+                                    .size(16.dp)
+                                    .clip(CircleShape)
+                                    .background(if (filled) NG.Teal else NG.Glass2)
+                                    .border(1.dp, if (filled) NG.Teal else NG.Line2, CircleShape)
+                            )
+                        }
                     }
                 }
                 Spacer(Modifier.height(8.dp))
@@ -474,16 +479,18 @@ fun LockScreen(onUnlock: () -> Unit) {
 
 @Composable
 private fun PinKeypad(onDigit: (String) -> Unit, onBack: () -> Unit) {
+    // چیدمان ریاضی از چپ به راست: 1 2 3 / 4 5 6 / 7 8 9 / 0 و پاک‌کردن گوشهٔ راست
     val rows = listOf(
         listOf("1", "2", "3"),
         listOf("4", "5", "6"),
         listOf("7", "8", "9"),
         listOf("", "0", "⌫")
     )
-    Column(
-        Modifier.fillMaxWidth().padding(horizontal = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
-    ) {
+    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+        Column(
+            Modifier.fillMaxWidth().padding(horizontal = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
         rows.forEach { row ->
             Row(
                 Modifier.fillMaxWidth(),
@@ -525,6 +532,7 @@ private fun PinKeypad(onDigit: (String) -> Unit, onBack: () -> Unit) {
                     }
                 }
             }
+        }
         }
     }
 }
@@ -608,20 +616,22 @@ private fun PinField(placeholder: String, value: String, onChange: (String) -> U
         verticalAlignment = Alignment.CenterVertically
     ) {
         Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
-            if (value.isEmpty()) {
-                Text(placeholder, fontSize = 12.5.sp, color = NG.Faint, maxLines = 1)
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                if (value.isEmpty()) {
+                    Text(placeholder, fontSize = 12.5.sp, color = NG.Faint, maxLines = 1)
+                }
+                BasicTextField(
+                    value = value,
+                    onValueChange = onChange,
+                    singleLine = true,
+                    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+                        keyboardType = KeyboardType.NumberPassword
+                    ),
+                    textStyle = TextStyle(color = NG.Text, fontSize = 14.sp, fontWeight = FontWeight.Bold),
+                    cursorBrush = androidx.compose.ui.graphics.SolidColor(NG.Teal),
+                    modifier = Modifier.fillMaxWidth()
+                )
             }
-            BasicTextField(
-                value = value,
-                onValueChange = onChange,
-                singleLine = true,
-                keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
-                    keyboardType = KeyboardType.NumberPassword
-                ),
-                textStyle = TextStyle(color = NG.Text, fontSize = 14.sp, fontWeight = FontWeight.Bold),
-                cursorBrush = androidx.compose.ui.graphics.SolidColor(NG.Teal),
-                modifier = Modifier.fillMaxWidth()
-            )
         }
     }
 }

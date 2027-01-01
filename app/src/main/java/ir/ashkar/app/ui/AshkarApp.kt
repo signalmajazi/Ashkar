@@ -51,6 +51,8 @@ import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.Android
+import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.AdminPanelSettings
 import androidx.compose.material.icons.rounded.VerifiedUser
 import androidx.compose.material.icons.rounded.SystemUpdate
@@ -77,7 +79,10 @@ enum class MoreSub(val title: String, val icon: ImageVector) {
     Integrity("سلامت دستگاه", Icons.Rounded.Lock),
     Battery("مصرف باتری", Icons.Rounded.BatteryChargingFull),
     Internet("مصرف اینترنت", Icons.Rounded.DataUsage),
-    Threat("اسکن بدافزار و باج‌افزار", Icons.Rounded.Security)
+    Threat("اسکن بدافزار و باج‌افزار", Icons.Rounded.Security),
+    Privacy("حریم خصوصی", Icons.Rounded.Lock),
+    ApkFiles("فایل‌های APK", Icons.Rounded.Android),
+    Uninstall("حذف برنامه‌ها", Icons.Rounded.Delete)
 }
 
 /** وضعیت مشترک رابط کاربری؛ همهٔ کارهای سنگین بیرون از رشتهٔ اصلی اجرا می‌شوند */
@@ -447,6 +452,23 @@ fun AshkarApp(state: AppState, scope: CoroutineScope) {
     Box(Modifier.fillMaxSize()) {
         AuroraBackdrop()
         Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
+            // نوشتهٔ آغازین بالای همهٔ صفحه‌ها
+            Row(
+                Modifier.fillMaxWidth().padding(top = 6.dp),
+                horizontalArrangement = Arrangement.Center
+            ) {
+                Text(
+                    "بروزرسانی دی ۱۴۰۵",
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = NG.Teal,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(50))
+                        .background(NG.Teal.copy(alpha = 0.12f))
+                        .border(1.dp, NG.Teal.copy(alpha = 0.35f), RoundedCornerShape(50))
+                        .padding(horizontal = 12.dp, vertical = 3.dp)
+                )
+            }
             Box(Modifier.weight(1f)) {
                 val app = state.selected
                 val sub = state.sub
@@ -462,6 +484,9 @@ fun AshkarApp(state: AppState, scope: CoroutineScope) {
                     sub == MoreSub.Battery -> BatteryScreen(state, scope)
                     sub == MoreSub.Internet -> InternetUsageScreen(state, scope)
                     sub == MoreSub.Threat -> ThreatScreen(state, scope)
+                    sub == MoreSub.Privacy -> PrivacyScreen(state)
+                    sub == MoreSub.ApkFiles -> ApkFilesScreen(state, scope)
+                    sub == MoreSub.Uninstall -> UninstallScreen(state, scope)
                     state.tab == Tab.Dash -> DashboardScreen(state, scope, onToggleVpn = { toggleVpn() })
                     state.tab == Tab.Apps -> AppsScreen(state, scope)
                     state.tab == Tab.Access -> AccessScreen(state, scope)

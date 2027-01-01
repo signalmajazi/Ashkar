@@ -38,6 +38,8 @@ fun MoreScreen(state: AppState) {
 
         item {
             val entries = listOf(
+                Triple(MoreSub.Uninstall, "حذف برنامه‌ها", "حذف سریع برنامه‌های کاربر از روی گوشی"),
+                Triple(MoreSub.ApkFiles, "فایل‌های APK", "شناسایی و حذف فایل‌های نصبی روی حافظه"),
                 Triple(MoreSub.Control, "کنترل برنامه‌ها", "قطع اینترنت، تعلیق، مخفی‌سازی و کنترل مجوز برنامه‌ها"),
                 Triple(MoreSub.Threat, "اسکن بدافزار و باج‌افزار", "بررسی برنامه‌ها و گوشی برای بدافزار، جاسوس‌افزار و باج‌افزار"),
                 Triple(MoreSub.Cleaner, "پاک‌ساز حافظه", "نمای حافظه و پاک‌کردن فقط کش برنامه‌ها"),
@@ -47,27 +49,11 @@ fun MoreScreen(state: AppState) {
                 Triple(MoreSub.Permissions, "راهنمای مجوزها", "هر مجوز برای چه کاری است و چطور فعال شود"),
                 Triple(MoreSub.Update, "به‌روزرسانی برنامه", "گرفتن نسخهٔ جدید و نصب روی نسخهٔ قبلی"),
                 Triple(MoreSub.Integrity, "سلامت دستگاه", "روت، قفل صفحه، رمزنگاری و به‌روزرسانی"),
-                Triple(MoreSub.Settings, "تنظیمات", "تم، پایش شبکه و حریم خصوصی")
+                Triple(MoreSub.Privacy, "حریم خصوصی", "چه داده‌ای ذخیره می‌شود و چه چیزی بیرون نمی‌رود"),
+                Triple(MoreSub.Settings, "تنظیمات", "تم، اعلان، دادهٔ محلی و حریم خصوصی")
             )
             entries.forEach { (sub, title, desc) ->
                 MenuRow(sub.icon, title, desc, NG.Teal) { state.sub = sub }
-            }
-        }
-
-        item {
-            NgCard(title = "پایشگر شبکه", icon = Icons.Rounded.Router) {
-                Text(
-                    state.message ?: if (state.vpnOn) "پایشگر شبکه فعال است" else "پایشگر شبکه خاموش است",
-                    fontSize = 12.5.sp, color = NG.Muted
-                )
-                Spacer(Modifier.height(8.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    GhostButton(
-                        text = "نمایش صفحهٔ شبکه",
-                        icon = Icons.Rounded.Public,
-                        modifier = Modifier.weight(1f)
-                    ) { state.tab = Tab.Net; state.sub = MoreSub.None }
-                }
             }
         }
 
@@ -92,6 +78,18 @@ fun MoreScreen(state: AppState) {
                 Spacer(Modifier.height(6.dp))
                 LabelValue("محدودیت واقعی", "بدون روت، مجوز برنامه‌ها خودکار لغو نمی‌شود")
             }
+        }
+
+        item {
+            Text(
+                "ساخته شده با ❤️ توسط سیگنال مجازی",
+                fontSize = 12.sp,
+                color = NG.Muted,
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 6.dp, bottom = 10.dp)
+            )
         }
     }
 }

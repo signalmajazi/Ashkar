@@ -2,6 +2,12 @@ package ir.ashkar.app.core
 
 import android.content.Context
 import android.provider.Settings
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 
 /** یک یافتهٔ اسکن بدافزار/باج‌افزار؛ pkg خالی یعنی مربوط به خود دستگاه */
 data class ThreatFinding(
@@ -45,6 +51,7 @@ object ThreatScanner {
     private const val CAM = "android.permission.CAMERA"
     private const val LOC_BG = "android.permission.ACCESS_BACKGROUND_LOCATION"
     private const val CONTACTS = "android.permission.READ_CONTACTS"
+    private const val INSTALL = "android.permission.REQUEST_INSTALL_PACKAGES"
 
     fun scan(ctx: Context, res: ScanResult): ThreatReport {
         val out = mutableListOf<ThreatFinding>()
@@ -76,6 +83,8 @@ object ThreatScanner {
             val hiddenPerm = a.hidden.isNotEmpty()
             val noIcon = !a.hasLauncher
             val sideloaded = "نصب خارج از استور" in a.flags
+            val canInstall = "install" in a.special || INSTALL in a.permissions
+            val sendsSms = SMS_SEND in a.permissions
 
             // باج‌افزار: مدیر دستگاه + دسترس‌پذیری یا پیامک، یا برنامهٔ پنهان با کنترل کامل
             if (admin && (acc || hasSms)) {
@@ -171,6 +180,19 @@ object ThreatScanner {
                 )
             }
 
+            // امضای آزمایشی اندروید: برنامه‌های فروشگاهی هرگز با کلید دیباگ امضا نمی‌شوند
+            if (isDebugSigned(ctx, a.pkg)) {
+                out.add(
+                    ThreatFinding(
+                        a.pkg, a.label,
+                        "امضای آزمایشی توسعه‌دهنده",
+                        "این برنامه با کلید آزمایشی اندروید (Android Debug) امضا شده است؛ برنامه‌های رسمی فروشگاه‌ها هرگز این کلید را ندارند و معمولاً نسخهٔ دست‌کاری‌شده یا ناشناس است.",
+                        2,
+                        "نسخهٔ رسمی را از فروشگاه نصب کنید و این برنامه را حذف کنید."
+                    )
+                )
+            }
+
             // جاسوس‌افزار: میکروفن/دوربین/موقعیت پس‌زمینه با اینترنت
             val spyCount = listOf(hasMic, hasCam, hasBgLoc, hasContact).count { it }
             if (spyCount >= 2 && hasNet && a.dangerous.size >= 5 && a.risk >= 30) {
@@ -184,6 +206,98 @@ object ThreatScanner {
                     )
                 )
             }
+
+            // باج‌افزار قفل‌کننده: مدیر دستگاه پنهان بدون آیکون و صفحهٔ بازکردن
+            if (admin && noIcon) {
+                out.add(
+                    ThreatFinding(
+                        a.pkg, a.label,
+                        "مدیر دستگاه پنهان",
+                        "این برنامه آیکون و صفحهٔ بازکردن ندارد ولی مدیر دستگاه است؛ چنین برنامه‌ای می‌تواند صفحه را قفل یا داده را پاک کند.",
+                        3,
+                        "مدیر دستگاه را لغو و برنامه را حذف کنید."
+                    )
+                )
+            }
+
+            // درآور (Dropper): اجازهٔ نصب برنامه همراه با دسترس‌پذیری یا پنهان‌بودن
+            if (canInstall && (acc || admin)) {
+                out.add(
+                    ThreatFinding(
+                        a.pkg, a.label,
+                        "نشانهٔ درآور بدافزار",
+                        "این برنامه می‌تواند بی‌اجازه برنامهٔ تازه نصب کند و هم‌زمان ${if (acc) "دسترسی دسترس‌پذیری" else "مدیر دستگاه"} دارد — راه رایج نصب باج‌افزار و بانک‌افزار جعلی.",
+                        3,
+                        "برنامه را حذف کنید و اجازهٔ نصب برنامه‌های ناشناس را ببندید."
+                    )
+                )
+            } else if (canInstall && (noIcon || overlay || hiddenPerm)) {
+                out.add(
+                    ThreatFinding(
+                        a.pkg, a.label,
+                        "اجازهٔ نصب برنامهٔ پنهان",
+                        "این برنامه اجازهٔ نصب بسته‌های تازه را دارد و ${buildList {
+                            if (noIcon) add("آیکونی ندارد")
+                            if (overlay) add("روی برنامه‌ها پنجره می‌کشد")
+                            if (hiddenPerm) add("مسیر پشتی مجوز دارد")
+                        }.joinToString(" و ")}.",
+                        2,
+                        "اگر برای به‌روزرسانی یا نصب برنامه لازمش ندارید، حذفش کنید."
+                    )
+                )
+            }
+
+            // سرقت رمز یک‌بارمصرف: شنود اعلان‌ها همراه با پیامک و اینترنت
+            if (listener && hasSms && hasNet) {
+                out.add(
+                    ThreatFinding(
+                        a.pkg, a.label,
+                        "شنود اعلان‌ها همراه با پیامک",
+                        "این برنامه اعلان‌های همهٔ برنامه‌ها (از جمله پیامک بانکی و رمز یک‌بارمصرف) را می‌خواند و به پیامک‌ها و اینترنت هم دسترسی دارد.",
+                        2,
+                        "دسترسی شنود اعلان‌ها را خاموش کنید؛ اگر ناشناس است حذفش کنید."
+                    )
+                )
+            }
+
+            // پنجرهٔ فیشینگ روی برنامه‌ها همراه با پیامک
+            if (overlay && hasSms && !acc) {
+                out.add(
+                    ThreatFinding(
+                        a.pkg, a.label,
+                        "پنجره روی برنامه‌ها همراه با پیامک",
+                        "این برنامه می‌تواند روی صفحهٔ برنامه‌های دیگر پنجرهٔ جعلی بکشد و هم‌زمان پیامک‌ها را می‌بیند.",
+                        2,
+                        "دسترسی «نمایش روی برنامه‌های دیگر» را ببندید."
+                    )
+                )
+            }
+
+            // پیامک پولی: ارسال پیامک همراه با اینترنت و بدون صفحهٔ کاربر
+            if (sendsSms && hasNet && (noIcon || hiddenPerm)) {
+                out.add(
+                    ThreatFinding(
+                        a.pkg, a.label,
+                        "ارسال پیامک پنهان",
+                        "این برنامه بی‌آنکه آیکون یا صفحهٔ بازکردن داشته باشد می‌تواند پیامک بفرستد و به اینترنت وصل شود؛ نشانهٔ کلاهبرداری با پیامک پولی است.",
+                        3,
+                        "این برنامه را فوراً حذف کنید و صورت‌حساب پیامک را ببینید."
+                    )
+                )
+            }
+
+            // دسترس‌پذیری همراه با مسیر پشتی مجوز
+            if (hiddenPerm && acc) {
+                out.add(
+                    ThreatFinding(
+                        a.pkg, a.label,
+                        "مسیر پشتی مجوز کنار دسترس‌پذیری",
+                        "این برنامه دسترسی دسترس‌پذیری دارد و هم‌زمان مجوزهایی را در پشت صحنه باز نگه داشته است؛ نمونهٔ رایج ماندگاری بدافزار.",
+                        3,
+                        "دسترس‌پذیری را خاموش و برنامه را حذف کنید."
+                    )
+                )
+            }
         }
 
         // بررسی عمیق محتوای APK برنامه‌های مشکوک (زمان‌برتر، محدود به موارد اولویت‌دار)
@@ -193,39 +307,67 @@ object ThreatScanner {
             .take(60)
 
         var deep = 0
-        for (a in candidates) {
-            val dir = try {
-                ctx.packageManager.getApplicationInfo(a.pkg, 0).sourceDir
-            } catch (_: Exception) {
-                null
-            }
-            if (dir == null) continue
-            deep++
-            val res2 = ApkContentScan.scan(dir)
-            for (ind in res2.indicators) {
-                if (ind.startsWith("RANSOM:")) {
-                    out.add(
-                        ThreatFinding(
-                            a.pkg, a.label,
-                            "نشانهٔ باج‌افزار در فایل برنامه",
-                            "در محتوای فایل این برنامه عبارت‌های مرتبط با قفل‌کردن فایل‌ها دیده شد (${ind.removePrefix("RANSOM:")}).",
-                            3,
-                            "این برنامه را باز نکنید و از گوشی حذف کنید؛ اگر فایل‌های شما از دسترس خارج شدند، از پشتیبان برگردانید."
-                        )
-                    )
-                } else if (ind.startsWith("ENTRY:")) {
-                    out.add(
-                        ThreatFinding(
-                            a.pkg, a.label,
-                            "فایل‌های مشکوک داخل برنامه",
-                            "فایل‌هایی با نام مشکوک درون بستهٔ برنامه هست (${ind.removePrefix("ENTRY:")}).",
-                            2,
-                            "برنامه را بررسی و در صورت ناشناس بودن حذف کنید."
-                        )
-                    )
+        val deepFindings = runBlocking {
+            val gate = Semaphore(4)
+            candidates.map { a ->
+                async(Dispatchers.IO) {
+                  try {
+                    val dir = try {
+                        ctx.packageManager.getApplicationInfo(a.pkg, 0).sourceDir
+                    } catch (_: Exception) {
+                        null
+                    } ?: return@async emptyList<ThreatFinding>()
+                    val res2 = gate.withPermit { ApkContentScan.scan(dir) }
+                    val list = mutableListOf<ThreatFinding>()
+                    for (ind in res2.indicators) {
+                        when {
+                            ind.startsWith("RANSOM:") -> list.add(
+                                ThreatFinding(
+                                    a.pkg, a.label,
+                                    "نشانهٔ باج‌افزار در فایل برنامه",
+                                    "در محتوای فایل این برنامه عبارت‌های مرتبط با قفل‌کردن فایل‌ها دیده شد (${ind.removePrefix("RANSOM:")}).",
+                                    3,
+                                    "این برنامه را باز نکنید و از گوشی حذف کنید؛ اگر فایل‌های شما از دسترس خارج شدند، از پشتیبان برگردانید."
+                                )
+                            )
+                            ind.startsWith("ENTRY:") -> list.add(
+                                ThreatFinding(
+                                    a.pkg, a.label,
+                                    "فایل‌های مشکوک داخل برنامه",
+                                    "فایل‌هایی با نام مشکوک درون بستهٔ برنامه هست (${ind.removePrefix("ENTRY:")}).",
+                                    2,
+                                    "برنامه را بررسی و در صورت ناشناس بودن حذف کنید."
+                                )
+                            )
+                            ind.startsWith("BANKSUM:") -> list.add(
+                                ThreatFinding(
+                                    a.pkg, a.label,
+                                    "نشانه‌های بدافزار بانکی در فایل برنامه",
+                                    "در کد این برنامه دسترسی دسترس‌پذیری، مدیر دستگاه و پنجرهٔ روی برنامه‌ها با هم دیده شد؛ ترکیب رایج سرقت رمز و پیامک بانکی.",
+                                    3,
+                                    "این برنامه را باز نکنید و حذفش کنید؛ رمزها و پیامک‌های بانکی را بررسی کنید."
+                                )
+                            )
+                            ind.startsWith("EVASION:") && ind.contains("request_install_packages") -> list.add(
+                                ThreatFinding(
+                                    a.pkg, a.label,
+                                    "نصب برنامه از داخل خودش",
+                                    "کد برنامه می‌تواند بستهٔ نصبی تازه نصب یا خودش را پنهان کند.",
+                                    2,
+                                    "اگر برنامه ناشناس است حذفش کنید."
+                                )
+                            )
+                        }
+                    }
+                    list
+                  } catch (_: Throwable) {
+                    emptyList()
+                  }
                 }
-            }
+            }.awaitAll().flatten()
         }
+        deep = candidates.size
+        out.addAll(deepFindings)
 
         // بررسی‌های سطح دستگاه
         val adbOn = runCatching {
@@ -282,5 +424,27 @@ object ThreatScanner {
             deepApks = deep,
             ts = System.currentTimeMillis()
         )
+    }
+
+    /** آیا این برنامه با کلید آزمایشی (Android Debug) امضا شده است؟ */
+    private fun isDebugSigned(ctx: Context, pkg: String): Boolean {
+        return try {
+            @Suppress("DEPRECATION")
+            val pi = ctx.packageManager.getPackageInfo(pkg, android.content.pm.PackageManager.GET_SIGNATURES)
+            val sigs = pi.signatures ?: return false
+            sigs.any { sig ->
+                try {
+                    val cf = java.security.cert.CertificateFactory.getInstance("X.509")
+                    val cert = cf.generateCertificate(
+                        java.io.ByteArrayInputStream(sig.toByteArray())
+                    ) as java.security.cert.X509Certificate
+                    cert.subjectDN?.name?.contains("Android Debug", ignoreCase = true) == true
+                } catch (_: Exception) {
+                    false
+                }
+            }
+        } catch (_: Exception) {
+            false
+        }
     }
 }
