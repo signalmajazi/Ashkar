@@ -32,11 +32,6 @@ object Prefs {
         get() = sp.getBoolean("onboarding_done", false)
         set(v) { sp.edit().putBoolean("onboarding_done", v).apply() }
 
-    /** برنامه‌هایی که اینترنتشان با فایروال VPN قطع شده است */
-    var blockedApps: Set<String>
-        get() = sp.getStringSet("blocked_apps", emptySet())?.toSet() ?: emptySet()
-        set(v) { sp.edit().putStringSet("blocked_apps", v).apply() }
-
     /** آخرین نسخه‌ای که کاربر برایش به‌روزرسانی دیده است */
     var lastSeenUpdate: Int
         get() = sp.getInt("last_seen_update", 0)

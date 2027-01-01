@@ -1,8 +1,6 @@
 package ir.ashkar.app.ui
 
-import android.Manifest
 import android.content.Context
-import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
@@ -10,7 +8,6 @@ import android.os.PowerManager
 import android.provider.Settings
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -33,7 +30,6 @@ import ir.ashkar.app.core.AppControl
 import ir.ashkar.app.core.Prefs
 import ir.ashkar.app.core.SpecialAccess
 import ir.ashkar.app.net.AshkarVpnService
-import kotlinx.coroutines.CoroutineScope
 
 /** وضعیت یک مجوز مورد نیاز آشکار */
 data class PermNeed(
@@ -64,7 +60,7 @@ fun permNeeds(ctx: Context, vpnOn: Boolean): List<PermNeed> {
         PermNeed("usage", "آمار استفاده از برنامه‌ها", "برای دیدن حافظه، مصرف اینترنت و تغییرهای برنامه‌ها", Icons.Rounded.BarChart, NG.Teal, usage),
         PermNeed("all_files", "دسترسی به همهٔ فایل‌ها", "برای اسکن سریع و دقیق کش و حافظهٔ گوشی", Icons.Rounded.Folder, NG.Cyan, allFiles),
         PermNeed("notif", "اجازهٔ اعلان", "برای نمایش هشدارها و اینکه پایش در پس‌زمینه زنده بماند", Icons.Rounded.Notifications, NG.Amber, notif),
-        PermNeed("vpn", "پایش شبکه (VPN محلی)", "برای دیدن دامنه‌ها، مسدودکردن ردیاب‌ها و قطع اینترنت برنامه‌ها", Icons.Rounded.VpnKey, NG.Ok, vpnOn),
+        PermNeed("vpn", "پایش شبکه (VPN محلی)", "برای دیدن پرس‌وجوهای DNS و مسدودکردن دامنه‌های ردیاب‌ها", Icons.Rounded.VpnKey, NG.Ok, vpnOn),
         PermNeed("battery", "معاف از بهینه‌سازی باتری", "تا پایش و اسکن پس‌زمینه توسط گوشی متوقف نشود", Icons.Rounded.BatteryFull, NG.Amber, battery),
         PermNeed("admin", "مدیر دستگاه", "برای برداشتن/دوباره دادن مجوزها، تعلیق و قفل حذف برنامه‌ها (اختیاری)", Icons.Rounded.AdminPanelSettings, NG.Violet, admin),
         PermNeed("install", "نصب به‌روزرسانی", "برای نصب نسخهٔ جدید از داخل خود برنامه", Icons.Rounded.SystemUpdate, NG.Teal, install)

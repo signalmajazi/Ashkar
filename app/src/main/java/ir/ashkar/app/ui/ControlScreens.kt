@@ -29,30 +29,18 @@ import ir.ashkar.app.core.AppControl
 import ir.ashkar.app.core.AppEntry
 import ir.ashkar.app.core.PermLabels
 import ir.ashkar.app.core.SpecialAccess
-import ir.ashkar.app.net.AshkarVpnService
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/** کنترل برنامه‌های دیگر: فایروال اینترنت، تعلیق، مخفی‌سازی، قفل حذف و مجوزها */
+/** کنترل برنامه‌های دیگر: تعلیق، مخفی‌سازی، قفل حذف و مجوزها (با مدیر دستگاه) */
 @Composable
 fun ControlScreen(state: AppState, scope: CoroutineScope, onStartVpn: () -> Unit = {}) {
     val ctx = LocalContext.current
     var owner by remember { mutableStateOf(AppControl.isDeviceOwner(ctx)) }
     var admin by remember { mutableStateOf(AppControl.isAdminActive(ctx)) }
     var query by remember { mutableStateOf("") }
-    var blocked by remember { mutableStateOf(AppControl.blockedApps()) }
     var expanded by remember { mutableStateOf<String?>(null) }
-    var vpnOn by remember { mutableStateOf(AshkarVpnService.isActive()) }
-
-    LaunchedEffect(Unit) {
-        while (true) {
-            vpnOn = AshkarVpnService.isActive()
-            delay(1500)
-        }
-    }
 
     // وقتی کاربر از تنظیمات مدیر دستگاه برمی‌گردد، وضعیت بدون نیاز به دکمهٔ تازه‌سازی عوض می‌شود
     LaunchedEffect(state.resumeTick) {
@@ -74,13 +62,12 @@ fun ControlScreen(state: AppState, scope: CoroutineScope, onStartVpn: () -> Unit
         item {
             AshkarHeader(
                 title = "کنترل برنامه‌ها",
-                subtitle = "محدودکردن اینترنت، مجوزها و اعلان‌های برنامه‌های دیگر",
+                subtitle = "مدیریت مجوزها، تعلیق و مخفی‌سازی برنامه‌های دیگر",
                 onBack = { state.sub = MoreSub.None }
             ) {
                 MiniButton("تازه‌سازی", Icons.Rounded.Refresh, NG.Teal) {
                     admin = AppControl.isAdminActive(ctx)
                     owner = AppControl.isDeviceOwner(ctx)
-                    vpnOn = AshkarVpnService.isActive()
                 }
             }
         }
@@ -98,7 +85,7 @@ fun ControlScreen(state: AppState, scope: CoroutineScope, onStartVpn: () -> Unit
                 }
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    "قطع اینترنت برنامه‌ها و قفل حذف با فایروال VPN همیشه کار می‌کند. برای برداشتن/دوباره دادن مجوزها، تعلیق، مخفی‌سازی و کنترل اعلان‌ها آشکار باید «مدیر دستگاه» باشد.",
+                    "برای برداشتن/دوباره دادن مجوزها، تعلیق، مخفی‌سازی و کنترل اعلان‌ها آشکار باید «مدیر دستگاه» باشد.",
                     fontSize = 11.5.sp, color = NG.Muted
                 )
                 Spacer(Modifier.height(10.dp))
@@ -249,40 +236,6 @@ fun ControlScreen(state: AppState, scope: CoroutineScope, onStartVpn: () -> Unit
         }
 
         item {
-            NgCard(title = "فایروال اینترنت", icon = Icons.Rounded.WifiTetheringOff) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Dot(if (vpnOn && blocked.isNotEmpty()) NG.Ok else NG.Muted)
-                    Spacer(Modifier.width(8.dp))
-                    Text(
-                        when {
-                            blocked.isEmpty() -> "هیچ برنامه‌ای مسدود نشده"
-                            vpnOn -> "${blocked.size} برنامه از اینترنت مسدود است"
-                            else -> "${blocked.size} برنامه انتخاب شده — VPN روشن نیست"
-                        },
-                        fontSize = 12.5.sp, color = NG.Text, fontWeight = FontWeight.Bold
-                    )
-                }
-                if (blocked.isNotEmpty() && !vpnOn) {
-                    Spacer(Modifier.height(8.dp))
-                    GhostButton(
-                        text = "روشن‌کردن فایروال",
-                        icon = Icons.Rounded.VpnKey,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        if (AshkarVpnService.isActive()) AshkarVpnService.reload(ctx) else onStartVpn()
-                    }
-                    Spacer(Modifier.height(6.dp))
-                    Text("اگر پنجرهٔ اجازهٔ VPN آمد تأیید کنید.", fontSize = 11.sp, color = NG.Muted)
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        "تا وقتی فایروال روشن است، پایش DNS موقتاً متوقف می‌ماند و بعد از برداشتن برنامه‌ها دوباره خودکار برمی‌گردد.",
-                        fontSize = 10.5.sp, color = NG.Muted
-                    )
-                }
-            }
-        }
-
-        item {
             NgTextField(
                 value = query, onValueChange = { query = it },
                 placeholder = "جست‌وجوی برنامه…", icon = Icons.Rounded.Search
@@ -297,20 +250,10 @@ fun ControlScreen(state: AppState, scope: CoroutineScope, onStartVpn: () -> Unit
         items(apps, key = { it.pkg }) { app ->
             ControlAppRow(
                 app = app,
-                blocked = blocked.contains(app.pkg),
                 expanded = expanded == app.pkg,
                 onToggleExpand = { expanded = if (expanded == app.pkg) null else app.pkg },
                 owner = owner,
-                resumeTick = state.resumeTick,
-                onBlock = { want ->
-                    blocked = AppControl.setInternetBlocked(ctx, app.pkg, want)
-                    vpnOn = try {
-                        if (AshkarVpnService.isActive()) AshkarVpnService.reload(ctx)
-                        AshkarVpnService.isActive()
-                    } catch (_: Exception) {
-                        AshkarVpnService.isActive()
-                    }
-                }
+                resumeTick = state.resumeTick
             )
         }
     }
@@ -319,12 +262,10 @@ fun ControlScreen(state: AppState, scope: CoroutineScope, onStartVpn: () -> Unit
 @Composable
 private fun ControlAppRow(
     app: AppEntry,
-    blocked: Boolean,
     expanded: Boolean,
     onToggleExpand: () -> Unit,
     owner: Boolean,
-    resumeTick: Int,
-    onBlock: (Boolean) -> Unit
+    resumeTick: Int
 ) {
     val ctx = LocalContext.current
     val shape = RoundedCornerShape(18.dp)
@@ -338,7 +279,7 @@ private fun ControlAppRow(
             .padding(bottom = 10.dp)
             .clip(shape)
             .background(NG.Surface2.copy(alpha = 0.92f))
-            .border(1.dp, if (blocked) NG.Danger.copy(alpha = 0.45f) else NG.Line, shape)
+            .border(1.dp, NG.Line, shape)
     ) {
         Row(
             Modifier
@@ -353,8 +294,6 @@ private fun ControlAppRow(
                 Text(app.label, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = NG.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(app.pkg, fontSize = 10.sp, color = NG.Faint, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            if (blocked) StatusChip("بدون اینترنت", NG.Danger, Icons.Rounded.WifiOff, compact = true)
-            Spacer(Modifier.width(6.dp))
             Icon(
                 if (expanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
                 contentDescription = null, tint = NG.Faint, modifier = Modifier.size(20.dp)
@@ -363,17 +302,6 @@ private fun ControlAppRow(
 
         if (expanded) {
             Column(Modifier.padding(start = 12.dp, end = 12.dp, bottom = 12.dp)) {
-                HLine()
-                Spacer(Modifier.height(10.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text("قطع اینترنت این برنامه", fontSize = 12.5.sp, fontWeight = FontWeight.Bold, color = NG.Text)
-                        Text("از طریق فایروال VPN — بدون روت", fontSize = 10.5.sp, color = NG.Muted)
-                    }
-                    GlassSwitch(checked = blocked, onCheckedChange = onBlock)
-                }
-                Spacer(Modifier.height(10.dp))
-
                 if (!owner) {
                     Text(
                         "تعلیق، مخفی‌سازی، قفل حذف و کنترل مجوز فقط در حالت «مدیر دستگاه» کار می‌کند.",

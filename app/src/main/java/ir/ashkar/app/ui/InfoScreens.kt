@@ -168,7 +168,7 @@ fun SettingsScreen(state: AppState, scope: CoroutineScope) {
         item {
             NgCard(title = "حریم خصوصی و امنیت", icon = Icons.Rounded.Security) {
                 Text(
-                    "کنترل کامل داده‌های محلی و میان‌برهای امنیتی آشکار",
+                    "کنترل کامل داده‌های محلی و ابزارهای امنیتی آشکار",
                     fontSize = 11.5.sp, color = NG.Muted
                 )
                 Spacer(Modifier.height(10.dp))
@@ -177,12 +177,6 @@ fun SettingsScreen(state: AppState, scope: CoroutineScope) {
                     icon = Icons.Rounded.Lock,
                     modifier = Modifier.fillMaxWidth()
                 ) { state.sub = MoreSub.Privacy }
-                Spacer(Modifier.height(8.dp))
-                GhostButton(
-                    text = "اسکن بدافزار و باج‌افزار",
-                    icon = Icons.Rounded.Security,
-                    modifier = Modifier.fillMaxWidth()
-                ) { state.sub = MoreSub.Threat }
                 Spacer(Modifier.height(8.dp))
                 GhostButton(
                     text = "حذف برنامه‌ها",

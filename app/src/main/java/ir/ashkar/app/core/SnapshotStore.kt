@@ -7,7 +7,7 @@ import java.util.concurrent.TimeUnit
 /** یک اسنپ‌شات از وضعیت برنامه‌ها در یک لحظه */
 data class Snapshot(
     val ts: Long,
-    /** pkg -> (label, perms, special, version, risk) */
+    /** pkg -> (label, perms, special, version) */
     val apps: Map<String, SnapApp>
 )
 
@@ -15,8 +15,7 @@ data class SnapApp(
     val label: String,
     val perms: Set<String>,
     val special: Set<String>,
-    val version: String,
-    val risk: Int
+    val version: String
 )
 
 /** ذخیره، مقایسه و گزارش هفتگی تغییرات — همه روی خود دستگاه */
@@ -51,8 +50,7 @@ object SnapshotStore {
                             label = a.optString("label", pkg),
                             perms = toStringSet(a.optJSONArray("perms")),
                             special = toStringSet(a.optJSONArray("special")),
-                            version = a.optString("version", ""),
-                            risk = a.optInt("risk", 0)
+                            version = a.optString("version", "")
                         )
                     }
                 }
@@ -90,8 +88,7 @@ object SnapshotStore {
                 label = a.label,
                 perms = a.permissions.toSet(),
                 special = a.special.toSet(),
-                version = a.versionName,
-                risk = a.risk
+                version = a.versionName
             )
         }
         val changes = if (prev != null) diff(prev, apps, now) else emptyList()
@@ -113,7 +110,6 @@ object SnapshotStore {
                     ao.put("perms", jsonArray(a.perms))
                     ao.put("special", jsonArray(a.special))
                     ao.put("version", a.version)
-                    ao.put("risk", a.risk)
                     apps.put(pkg, ao)
                 }
                 o.put("apps", apps)

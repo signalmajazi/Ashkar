@@ -31,7 +31,6 @@ import ir.ashkar.app.core.NetworkMonitor
 import ir.ashkar.app.core.SpecialAccess
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /** اطلاعات باتری دستگاه در همین لحظه */
@@ -359,11 +358,4 @@ fun InternetUsageScreen(state: AppState, scope: CoroutineScope) {
             }
         }
     }
-}
-
-/** کلید قطع اینترنت یک برنامه از همین صفحه (کنترل برنامه‌ها) — بدون روت نیازمند VPN است */
-@Suppress("unused")
-private fun openControl(state: AppState) {
-    state.tab = Tab.More
-    state.sub = MoreSub.Control
 }

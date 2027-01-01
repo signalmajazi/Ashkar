@@ -1,14 +1,9 @@
 package ir.ashkar.app.ui
 
-import android.content.Context
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.Icon
@@ -16,19 +11,15 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import ir.ashkar.app.core.AppControl
 import ir.ashkar.app.core.DnsEntry
 import ir.ashkar.app.core.DnsLog
 import ir.ashkar.app.core.Prefs
 import ir.ashkar.app.core.SpecialAccess
-import ir.ashkar.app.net.AshkarVpnService
 import kotlinx.coroutines.CoroutineScope
 
 @Composable
@@ -36,7 +27,6 @@ fun NetworkScreen(state: AppState, scope: CoroutineScope, onToggleVpn: () -> Uni
     val ctx = LocalContext.current
     var blockTrackers by remember { mutableStateOf(Prefs.blockTrackers) }
     var dnsOnlyBlocked by remember { mutableStateOf(false) }
-    var blockedNow by remember { mutableStateOf(AppControl.blockedApps()) }
 
     LaunchedEffect(state.tab) {
         if (state.scan != null) state.loadNet(scope)
@@ -97,71 +87,6 @@ fun NetworkScreen(state: AppState, scope: CoroutineScope, onToggleVpn: () -> Uni
                     Text(
                         "پایش شبکه فقط پرس‌وجوهای DNS را می‌بیند؛ محتوای رمزنگاری‌شدهٔ سایت‌ها خوانده نمی‌شود.",
                         fontSize = 10.5.sp, color = NG.Faint, modifier = Modifier.weight(1f)
-                    )
-                }
-            }
-        }
-
-        item {
-            NgCard(title = "قطع اینترنت برنامه‌ها", icon = Icons.Rounded.WifiTetheringOff) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text(
-                            when {
-                                blockedNow.isEmpty() -> "هیچ برنامه‌ای مسدود نشده"
-                                state.vpnOn -> "${blockedNow.size} برنامه بدون اینترنت است"
-                                else -> "${blockedNow.size} برنامه انتخاب شده — فایروال خاموش است"
-                            },
-                            fontSize = 13.5.sp, fontWeight = FontWeight.Bold,
-                            color = if (blockedNow.isNotEmpty() && state.vpnOn) NG.Ok else NG.Text
-                        )
-                        Spacer(Modifier.height(3.dp))
-                        Text(
-                            "هر برنامه‌ای را که انتخاب کنی، بدون روت از اینترنت و وای‌فای قطع می‌شود؛ بقیهٔ برنامه‌ها مثل همیشه به اینترنت دسترسی دارند.",
-                            fontSize = 11.sp, color = NG.Muted
-                        )
-                    }
-                    Spacer(Modifier.width(10.dp))
-                    Text(
-                        faNumN(blockedNow.size.toString()),
-                        fontSize = 26.sp, fontWeight = FontWeight.Black,
-                        color = if (blockedNow.isNotEmpty()) NG.Danger else NG.Faint
-                    )
-                }
-                Spacer(Modifier.height(12.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    GhostButton(
-                        text = "انتخاب برنامه‌ها",
-                        icon = Icons.Rounded.AdminPanelSettings,
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        state.sub = MoreSub.Control
-                    }
-                    if (blockedNow.isNotEmpty() && !state.vpnOn) {
-                        PrimaryButton(
-                            text = "روشن‌کردن فایروال",
-                            icon = Icons.Rounded.VpnKey,
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            if (AshkarVpnService.isActive()) AshkarVpnService.reload(ctx) else onToggleVpn()
-                        }
-                    } else if (blockedNow.isNotEmpty() && state.vpnOn) {
-                        GhostButton(
-                            text = "خاموش‌کردن",
-                            icon = Icons.Rounded.WifiOff,
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            onToggleVpn()
-                        }
-                    }
-                }
-                Spacer(Modifier.height(8.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Rounded.Info, null, tint = NG.Faint, modifier = Modifier.size(13.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text(
-                        "حداکثر ۳۰ برنامه هم‌زمان قابل قطع است. تا وقتی فایروال روشن است، پایش DNS موقتاً متوقف می‌ماند.",
-                        fontSize = 10.sp, color = NG.Faint, modifier = Modifier.weight(1f)
                     )
                 }
             }
@@ -322,5 +247,4 @@ private fun DnsRow(e: DnsEntry) {
     }
 }
 
-private fun faNumN(s: String): String =
-    s.map { if (it in '0'..'9') (it.code + 0x660 - '0'.code).toChar() else it }.joinToString("")
+

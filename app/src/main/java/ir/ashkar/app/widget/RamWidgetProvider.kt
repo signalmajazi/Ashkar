@@ -17,7 +17,7 @@ import java.util.Locale
 /**
  * ابزارک صفحهٔ اصلی آشکار: خالی‌کردن کش و آزادسازی رم با یک لمس.
  * کارها واقعی هستند: کش با StorageCleaner.clearOwnCache و رم با RamBooster.boost
- * (با Shizuku بستن کامل، در غیر این صورت killBackgroundProcesses) پاک می‌شوند.
+ * (درخواست بستن پس‌زمینه با killBackgroundProcesses) پاک می‌شوند.
  */
 class RamWidgetProvider : AppWidgetProvider() {
 
@@ -37,8 +37,6 @@ class RamWidgetProvider : AppWidgetProvider() {
                             val pkgs = RamBooster.runningPackages(ctx)
                             val res = RamBooster.boost(ctx, pkgs)
                             val msg = when {
-                                res.privileged && res.forceStopped > 0 ->
-                                    "«${sizeShort(res.totalFreed)}» آزاد شد • ${fa(res.forceStopped.toString())} برنامه به‌طور کامل بسته شد"
                                 res.totalFreed > 0L ->
                                     "«${sizeShort(res.totalFreed)}» آزاد شد • ${fa(res.closed.toString())} برنامه از پس‌زمینه بسته شد"
                                 else ->

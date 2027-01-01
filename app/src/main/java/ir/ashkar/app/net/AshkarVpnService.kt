@@ -86,7 +86,7 @@ class AshkarVpnService : VpnService() {
             }
         }
 
-        /** تونل را با فهرست تازهٔ برنامه‌های اینترنت‌مسدود دوباره می‌سازد (اگر روشن باشد) */
+        /** تونل DNS را دوباره می‌سازد (اگر روشن باشد) */
         fun reload(ctx: Context) {
             if (!isActive()) return
             try {
@@ -108,9 +108,6 @@ class AshkarVpnService : VpnService() {
     private var pool = Executors.newFixedThreadPool(4)
     private val writeLock = Any()
     private var packetId = 100
-
-    @Volatile
-    private var firewallMode = false
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         Prefs.init(this)
@@ -191,7 +188,7 @@ class AshkarVpnService : VpnService() {
         }
     }
 
-    /** بستن تونل قبلی و ساخت دوباره با فهرست تازهٔ برنامه‌های مسدودشده */
+    /** بستن تونل قبلی و ساخت دوباره */
     private fun restartTunnel() {
         val wasRunning = running || Prefs.vpnWanted
         running = false
@@ -242,7 +239,6 @@ class AshkarVpnService : VpnService() {
     private fun startTunnel() {
         if (pool.isShutdown) pool = Executors.newFixedThreadPool(4)
         try {
-            val blocked = Prefs.blockedApps.filter { it != packageName }.take(30)
             val builder = Builder()
                 .addAddress(VPN_ADDR, 32)
                 .addDnsServer(DNS_ADDR)
@@ -251,29 +247,9 @@ class AshkarVpnService : VpnService() {
                 builder.addDisallowedApplication(packageName)
             } catch (_: Exception) {
             }
-            firewallMode = blocked.isNotEmpty()
-            if (firewallMode) {
-                // فایروال برنامه‌به‌برنامه: فقط ترافیک برنامه‌های انتخاب‌شده وارد تونل می‌شود
-                // و همهٔ بسته‌هایشان دور ریخته می‌شود؛ پس عملاً اینترنت ندارند
-                // (این روش بدون روت روی همهٔ نسخه‌های اندروید کار می‌کند).
-                builder.setSession("آشکار — فایروال برنامه‌ها")
-                builder.addRoute("0.0.0.0", 0)
-                try {
-                    builder.addAddress("fd00:1:fd00:1:fd00:1:fd00:1", 128)
-                    builder.addRoute("::", 0)
-                } catch (_: Exception) {
-                }
-                for (pkg in blocked) {
-                    try {
-                        builder.addAllowedApplication(pkg)
-                    } catch (_: Exception) {
-                    }
-                }
-            } else {
-                // حالت عادی: تونل «فقط DNS» برای پایش و مسدودکردن دامنهٔ ردیاب‌ها
-                builder.setSession("آشکار — پایش DNS")
-                builder.addRoute(DNS_ADDR, 32)
-            }
+            // تونل «فقط DNS» برای پایش و مسدودکردن دامنهٔ ردیاب‌ها
+            builder.setSession("آشکار — پایش DNS")
+            builder.addRoute(DNS_ADDR, 32)
             val fd = builder.establish()
             if (fd == null) {
                 // اجازهٔ VPN پس گرفته شده یا تونل ساخته نشد؛ نباید اعلان «فعال» باقی بماند
@@ -321,7 +297,6 @@ class AshkarVpnService : VpnService() {
     private fun u8(b: ByteArray, i: Int): Int = b[i].toInt() and 0xFF
 
     private fun handle(pkt: ByteArray, output: FileOutputStream) {
-        if (firewallMode) return // بسته‌های برنامه‌های مسدودشده دور ریخته می‌شوند
         if (pkt.size < 28) return
         val version = (u8(pkt, 0) and 0xF0) shr 4
         if (version != 4) return

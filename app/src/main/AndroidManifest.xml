@@ -70,7 +70,7 @@
             </intent-filter>
             <property
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
-                android:value="Local DNS privacy monitor, tracker blocker and per-app internet firewall" />
+                android:value="Local DNS privacy monitor and tracker blocker" />
         </service>
 
         <receiver
@@ -108,15 +108,6 @@
                 <action android:name="android.app.action.DEVICE_ADMIN_ENABLED" />
             </intent-filter>
         </receiver>
-
-        <!-- دریافت مجوز ADB از Shizuku برای بستن کامل برنامه‌ها (مثل امنیت شیائومی) -->
-        <provider
-            android:name="rikka.shizuku.ShizukuProvider"
-            android:authorities="${applicationId}.shizuku"
-            android:multiprocess="false"
-            android:enabled="true"
-            android:exported="true"
-            android:permission="android.permission.INTERACT_ACROSS_USERS_FULL" />
 
         <provider
             android:name="androidx.core.content.FileProvider"

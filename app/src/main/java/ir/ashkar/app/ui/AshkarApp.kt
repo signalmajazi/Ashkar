@@ -59,7 +59,6 @@ import androidx.compose.material.icons.rounded.VerifiedUser
 import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material.icons.rounded.BatteryChargingFull
 import androidx.compose.material.icons.rounded.DataUsage
-import androidx.compose.material.icons.rounded.Security
 
 enum class Tab(val label: String, val icon: ImageVector) {
     Dash("خانه", Icons.Rounded.Home),
@@ -81,7 +80,6 @@ enum class MoreSub(val title: String, val icon: ImageVector) {
     Integrity("سلامت دستگاه", Icons.Rounded.Lock),
     Battery("مصرف باتری", Icons.Rounded.BatteryChargingFull),
     Internet("مصرف اینترنت", Icons.Rounded.DataUsage),
-    Threat("اسکن بدافزار و باج‌افزار", Icons.Rounded.Security),
     Privacy("حریم خصوصی", Icons.Rounded.Lock),
     ApkFiles("فایل‌های APK", Icons.Rounded.Android),
     Uninstall("حذف برنامه‌ها", Icons.Rounded.Delete)
@@ -107,13 +105,6 @@ class AppState(val ctx: Context) {
     var vpnOn by mutableStateOf(AshkarVpnService.isActive())
     var dns by mutableStateOf<List<DnsEntry>>(emptyList())
 
-    var threat by mutableStateOf<ThreatReport?>(null)
-    var threatScanning by mutableStateOf(false)
-    var threatProgress by mutableStateOf(0)
-    var threatStage by mutableStateOf("")
-    var threatScanList by mutableStateOf(listOf<String>())
-    var threatScanIndex by mutableStateOf(0)
-    var threatScanTotal by mutableStateOf(0)
 
     var selected by mutableStateOf<AppEntry?>(null)
     var permFocus by mutableStateOf<String?>(null)
@@ -206,7 +197,7 @@ class AppState(val ctx: Context) {
         }
     }
 
-    /** بازبینی کامل و بی‌صدا هنگام برگشت به برنامه: وضعیت زندهٔ مجوزها، مسیرهای پشتی و دسترسی‌های ویژه */
+    /** بازبینی کامل و بی‌صدا هنگام برگشت به برنامه: وضعیت زندهٔ مجوزها و دسترسی‌های ویژه */
     fun refreshAccess(scope: CoroutineScope) {
         val cur = scan
         scope.launch {
@@ -222,61 +213,6 @@ class AppState(val ctx: Context) {
                     selected = selected?.let { s -> fresh.apps.firstOrNull { it.pkg == s.pkg } ?: s }
                 }
             }
-        }
-    }
-
-    /** اسکن بدافزار/باج‌افزار با پیشرفت ۰ تا ۱۰۰؛ محلی و بدون اینترنت */
-    fun scanThreats(scope: CoroutineScope) {
-        if (threatScanning) return
-        threatScanning = true
-        threatProgress = 2
-        threatStage = "آماده‌سازی بررسی…"
-        scope.launch {
-            delay(80)
-            threatProgress = 10
-            threatStage = "خواندن فهرست برنامه‌ها و دسترسی‌ها…"
-            val cur = scan ?: withContext(Dispatchers.IO) {
-                try { AppScanner.scan(ctx) } catch (_: Exception) { null }
-            }
-            if (cur == null) {
-                threatStage = "خواندن فهرست برنامه‌ها ناموفق بود"
-                delay(900)
-                threatStage = ""
-                threatProgress = 0
-                threatScanning = false
-                return@launch
-            }
-            scan = cur
-            threatProgress = 35
-            threatStage = "بررسی ترکیب‌های خطرناک مجوزها و دسترسی‌های ویژه…"
-            delay(120)
-            threatProgress = 35
-            threatScanList = emptyList()
-            threatScanIndex = 0
-            threatScanTotal = cur.apps.size
-            threatStage = "در حال اسکن برنامه‌ها…"
-            val main = android.os.Handler(android.os.Looper.getMainLooper())
-            val rep = withContext(Dispatchers.IO) {
-                ThreatScanner.scan(ctx, cur) { label, i, total ->
-                    main.post {
-                        threatScanList = threatScanList + label
-                        threatScanIndex = i
-                        threatScanTotal = total
-                        threatProgress = 35 + (i * 55) / total.coerceAtLeast(1)
-                        threatStage = "در حال اسکن $label"
-                    }
-                }
-            }
-            threatProgress = 92
-            threatStage = "مرتب‌سازی یافته‌ها و ساخت گزارش…"
-            delay(120)
-            threat = rep
-            threatProgress = 100
-            threatStage = if (rep.findings.isEmpty()) "پاک است ✓" else "${rep.findings.size} یافته ثبت شد"
-            delay(550)
-            threatStage = ""
-            threatProgress = 0
-            threatScanning = false
         }
     }
 
@@ -326,17 +262,15 @@ class AppState(val ctx: Context) {
     /** مجموع کش دیده‌شدهٔ همهٔ برنامه‌ها */
     val totalCache: Long get() = storage.sumOf { it.cacheBytes }
 
-    // محاسبه‌های سنگین با derivedStateOf کش می‌شوند و فقط با تغییر اسکن/سلامت/تهدید تازه می‌شوند
-    private val scoreCache = derivedStateOf { computeScore(scan, integrity, threat) }
-    private val riskyCache = derivedStateOf { scan?.apps?.count { it.isRisky } ?: 0 }
-    private val suspiciousCache = derivedStateOf { scan?.apps?.count { it.isSuspicious } ?: 0 }
+    // محاسبه‌های سنگین با derivedStateOf کش می‌شوند و فقط با تغییر اسکن یا سلامت تازه می‌شوند
+    private val scoreCache = derivedStateOf { computeScore(scan, integrity) }
     private val hiddenCache = derivedStateOf { scan?.apps?.count { !it.system && !it.hasLauncher } ?: 0 }
     private val labelCache = derivedStateOf {
         when {
             scoreCache.value >= 85 -> "خیلی خوب"
             scoreCache.value >= 70 -> "قابل قبول"
             scoreCache.value >= 50 -> "نیاز به توجه"
-            else -> "خطرناک"
+            else -> "نیاز به رسیدگی"
         }
     }
     private val toneCache = derivedStateOf {
@@ -348,8 +282,6 @@ class AppState(val ctx: Context) {
         }
     }
 
-    val riskyCount: Int get() = riskyCache.value
-    val suspiciousCount: Int get() = suspiciousCache.value
     val hiddenCount: Int get() = hiddenCache.value
 
     val score: Int get() = scoreCache.value
@@ -359,28 +291,18 @@ class AppState(val ctx: Context) {
     val scoreTone: Color get() = toneCache.value
 }
 
-fun computeScore(scan: ScanResult?, integrity: List<IntegrityItem>, threat: ThreatReport? = null): Int {
+/** امتیاز وضعیت دستگاه فقط از نشانه‌های واقعی و قابل‌بررسی (سلامت دستگاه و دسترسی‌های فعال) ساخته می‌شود */
+fun computeScore(scan: ScanResult?, integrity: List<IntegrityItem>): Int {
     if (scan == null) return 0
     var v = 100
-    val apps = scan.apps
-    v -= apps.count { it.risk >= 70 } * 7
-    v -= apps.count { it.risk in 50..69 } * 3
-    v -= apps.count { it.risk in 30..49 } * 1
     if (scan.sets.accessibility.isNotEmpty()) v -= 15
     if (scan.sets.admin.isNotEmpty()) v -= 8
     if (scan.sets.notification.isNotEmpty()) v -= 6
     if (scan.sets.overlay.isNotEmpty()) v -= 8
     if (scan.sets.installUnknown.isNotEmpty()) v -= 4
-    val hidden = apps.count { !it.system && !it.hasLauncher }
+    val hidden = scan.apps.count { !it.system && !it.hasLauncher }
     v -= minOf(hidden, 4) * 3
-    val sideload = apps.count { "نصب خارج از استور" in it.flags }
-    v -= minOf(sideload, 6) * 2
     v -= integrity.count { !it.ok } * 4
-    if (threat != null) {
-        v -= minOf(threat.critical * 10, 30)
-        v -= minOf(threat.high * 4, 20)
-        v -= minOf(threat.warning * 1, 8)
-    }
     return v.coerceIn(0, 100)
 }
 
@@ -498,7 +420,6 @@ fun AshkarApp(state: AppState, scope: CoroutineScope) {
                     sub == MoreSub.Integrity -> IntegrityScreen(state, scope)
                     sub == MoreSub.Battery -> BatteryScreen(state, scope)
                     sub == MoreSub.Internet -> InternetUsageScreen(state, scope)
-                    sub == MoreSub.Threat -> ThreatScreen(state, scope)
                     sub == MoreSub.Privacy -> PrivacyScreen(state)
                     sub == MoreSub.ApkFiles -> ApkFilesScreen(state, scope)
                     sub == MoreSub.Uninstall -> UninstallScreen(state, scope)

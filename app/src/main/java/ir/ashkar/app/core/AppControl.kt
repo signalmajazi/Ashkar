@@ -167,15 +167,4 @@ object AppControl {
     fun setSelfProtected(ctx: Context, blocked: Boolean): Boolean =
         setUninstallBlocked(ctx, ctx.packageName, blocked)
 
-    /** برنامه‌های اینترنتی‌مسدودشده در فایروال VPN */
-    fun blockedApps(): Set<String> = Prefs.blockedApps
 
-    fun setInternetBlocked(ctx: Context, pkg: String, blocked: Boolean): Set<String> {
-        val s = Prefs.blockedApps.toMutableSet()
-        if (blocked) s.add(pkg) else s.remove(pkg)
-        // حداکثر ۳۰ برنامه برای ماندن در محدودیت‌های VPN اندروید
-        val trimmed: Set<String> = if (s.size > 30) s.toList().takeLast(30).toSet() else s.toSet()
-        Prefs.blockedApps = trimmed
-        return trimmed
-    }
-}

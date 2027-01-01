@@ -90,10 +90,6 @@ object SpecialAccess {
         }
     }
 
-    /** آیا عملیات سیستمی (AppOps) برای این بسته باز است؟ برای مقایسه با وضعیت ظاهری مجوز */
-    fun opAllowed(ctx: Context, op: String, uid: Int, pkg: String): Boolean =
-        checkOp(ctx, op, uid, pkg)
-
     fun hasUsageAccess(ctx: Context): Boolean {
         return checkOp(ctx, AppOpsManager.OPSTR_GET_USAGE_STATS, Process.myUid(), ctx.packageName)
     }

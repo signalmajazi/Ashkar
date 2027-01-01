@@ -38,7 +38,7 @@ private fun levelTone(level: Int): Color = when (level) {
 }
 
 private fun levelText(level: Int): String = when (level) {
-    3 -> "پرخطر"
+    3 -> "نیاز به توجه"
     2 -> "هشدار"
     1 -> "اطلاع"
     else -> "بی‌خطر"
@@ -163,14 +163,13 @@ fun AccessScreen(state: AppState, scope: CoroutineScope) {
                                     .padding(vertical = 5.dp, horizontal = 2.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Dot(if (a.risk >= 50) NG.Danger else NG.Cyan, 7.dp)
+                                Dot(NG.Cyan, 7.dp)
                                 Spacer(Modifier.width(8.dp))
                                 Text(
                                     a.label, fontSize = 12.5.sp, color = NG.Text,
                                     modifier = Modifier.weight(1f),
                                     maxLines = 1, overflow = TextOverflow.Ellipsis
                                 )
-                                Text("ریسک ${a.risk}", fontSize = 10.5.sp, color = NG.Faint)
                             }
                         }
                         if (apps.size > 40) {

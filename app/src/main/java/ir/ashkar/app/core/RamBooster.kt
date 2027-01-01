@@ -26,19 +26,15 @@ data class RamSnapshot(
 data class BoostResult(
     val closed: Int,
     val freedRam: Long,
-    val freedCache: Long,
-    val privileged: Boolean = false,
-    val forceStopped: Int = 0
+    val freedCache: Long
 ) {
     val totalFreed: Long get() = freedRam + freedCache
 }
 
 /**
  * افزایش سرعت رم.
- * - اگر Shizuku فعال و مجاز باشد: بستن کامل برنامه‌ها با am force-stop (همان کار
- *   «امنیت شیائومی» که مجوز سیستمی FORCE_STOP_PACKAGES دارد) و در نتیجه آزادشدن واقعی رم.
- * - بدون Shizuku: فقط درخواست بستن پس‌زمینه با killBackgroundProcesses که اندروید
- *   به برنامه‌های عادی اجازهٔ قوی‌تری نمی‌دهد؛ برنامه‌ها ممکن است خودشان دوباره باز شوند.
+ * فقط درخواست بستن پس‌زمینه با killBackgroundProcesses ارسال می‌شود که اندروید
+ * به برنامه‌های عادی اجازهٔ قوی‌تری نمی‌دهد؛ برنامه‌ها ممکن است خودشان دوباره باز شوند.
  * freedRam همیشه تفاضل واقعی رم آزاد قبل و بعد از عملیات است.
  */
 object RamBooster {
@@ -163,37 +159,23 @@ object RamBooster {
     }
 
     /**
-     * بستن برنامه‌های انتخاب‌شده. با Shizuku بستن کامل (force-stop) انجام می‌شود،
-     * در غیر این صورت فقط درخواست بستن پس‌زمینه فرستاده می‌شود.
+     * بستن برنامه‌های انتخاب‌شده: فقط درخواست بستن پس‌زمینه فرستاده می‌شود.
      */
     fun boost(ctx: Context, packages: List<String>): BoostResult {
         val am = ctx.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
         val before = availMem(am)
         val targets = stopTargets(ctx, packages)
-        val privileged = targets.isNotEmpty() &&
-            PrivilegedStop.state(ctx) == PrivilegedStop.State.READY
-        var forceStopped = 0
         var requested = 0
-        if (privileged) {
-            forceStopped = PrivilegedStop.forceStop(ctx, targets)
-            for (pkg in targets) {
-                try {
-                    am?.killBackgroundProcesses(pkg)
-                } catch (_: Exception) {
-                }
-            }
-        } else {
-            for (pkg in targets) {
-                try {
-                    am?.killBackgroundProcesses(pkg)
-                    requested++
-                } catch (_: Exception) {
-                }
+        for (pkg in targets) {
+            try {
+                am?.killBackgroundProcesses(pkg)
+                requested++
+            } catch (_: Exception) {
             }
         }
         // کمی صبر تا سیستم فرصت آزادسازی حافظه را داشته باشد
         try {
-            Thread.sleep(if (privileged) 450 else 250)
+            Thread.sleep(250)
         } catch (_: Exception) {
         }
         val after = availMem(am)
@@ -204,11 +186,9 @@ object RamBooster {
             0L
         }
         return BoostResult(
-            closed = if (privileged) forceStopped else requested,
+            closed = requested,
             freedRam = freedRam,
-            freedCache = freedCache,
-            privileged = privileged,
-            forceStopped = forceStopped
+            freedCache = freedCache
         )
     }
 

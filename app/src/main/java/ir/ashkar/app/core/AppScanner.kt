@@ -69,17 +69,6 @@ object AppScanner {
         "android.permission.POST_NOTIFICATIONS"
     )
 
-    /** جفت «مجوز حساس ← عملیات AppOps»: اگر مجوز ظاهراً بسته باشد ولی op باز باشد، یعنی مسیر پشتی */
-    private val BACKDOOR_OPS = listOf(
-        "android.permission.CAMERA" to "android:camera",
-        "android.permission.RECORD_AUDIO" to "android:record_audio",
-        "android.permission.ACCESS_FINE_LOCATION" to "android:fine_location",
-        "android.permission.ACCESS_COARSE_LOCATION" to "android:coarse_location",
-        "android.permission.READ_SMS" to "android:read_sms",
-        "android.permission.READ_CONTACTS" to "android:read_contacts",
-        "android.permission.READ_CALL_LOG" to "android:read_call_log"
-    )
-
     fun scan(ctx: Context): ScanResult {
         val pm = ctx.packageManager
         val infos: List<PackageInfo> = try {
@@ -105,7 +94,7 @@ object AppScanner {
             build(ctx, pm, pi, ai, sets)
         }
         return ScanResult(
-            apps = apps.sortedWith(compareByDescending<AppEntry> { it.risk }.thenBy { it.label }),
+            apps = apps.sortedBy { it.label },
             sets = sets,
             packages = packages
         )
@@ -166,22 +155,7 @@ object AppScanner {
             }
         }
 
-        val hidden = buildList {
-            if (pkg != ctx.packageName && ai.targetSdkVersion >= 23) {
-                for ((perm, op) in BACKDOOR_OPS) {
-                    if (perm !in perms) continue
-                    val granted = try {
-                        pm.checkPermission(perm, pkg) == PackageManager.PERMISSION_GRANTED
-                    } catch (_: Exception) {
-                        false
-                    }
-                    if (!granted && SpecialAccess.opAllowed(ctx, op, ai.uid, pkg)) add(perm)
-                }
-            }
-        }
-
         val flags = mutableListOf<String>()
-        if (hidden.isNotEmpty()) flags.add("دسترسی پنهان (مسیر پشتی)")
         if (!hasLauncher && !system) flags.add("بدون آیکون")
         if (sideloaded) flags.add("نصب خارج از استور")
         if (debuggable) flags.add("قابل دیباگ")
@@ -202,36 +176,6 @@ object AppScanner {
         if ("install" in special) flags.add("اجازهٔ نصب برنامه")
         if (perms.contains("android.permission.PACKAGE_USAGE_STATS")) flags.add("آمار استفاده")
 
-        var risk = 0
-        if (hidden.isNotEmpty()) risk += 25
-        if (hidden.size >= 2) risk += 10
-        if (dangerous.size >= 3) risk += 8
-        if (dangerous.size >= 6) risk += 8
-        if (dangerous.size >= 10) risk += 8
-        if (perms.contains("android.permission.SYSTEM_ALERT_WINDOW")) risk += 6
-        if ("overlay" in special) risk += 8
-        if ("accessibility" in special) risk += 25
-        if ("notification" in special) risk += 8
-        if ("admin" in special) risk += 15
-        if ("install" in special) risk += 6
-        if (!hasLauncher && !system) risk += 25
-        if (sideloaded) risk += 10
-        if (debuggable) risk += 10
-        if (ai.targetSdkVersion < 23) risk += 8
-        if (smsInet) risk += 18
-        if (micInet) risk += 10
-        if (camMic) risk += 6
-        if (perms.any {
-                it == "android.permission.READ_CALL_LOG" ||
-                    it == "android.permission.PROCESS_OUTGOING_CALLS"
-            }
-        ) risk += 6
-        if (perms.any { it == "android.permission.ACCESS_BACKGROUND_LOCATION" }) risk += 6
-        if (perms.any { it == "android.permission.READ_CONTACTS" } &&
-            perms.any { it == "android.permission.INTERNET" }
-        ) risk += 3
-        risk = risk.coerceIn(0, 100)
-
         // آیکون‌ها عمداً در اسکن خوانده نمی‌شوند؛ هر برنامه فقط وقتی در فهرست دیده شود
         // آیکونش با تأخیر و روی رشتهٔ پس‌زمینه بارگذاری می‌شود (سرعت باز شدن و اسکن)
         val icon: Drawable? = null
@@ -247,11 +191,9 @@ object AppScanner {
             targetSdk = ai.targetSdkVersion,
             permissions = perms,
             dangerous = dangerous,
-            risk = risk,
             flags = flags,
             uid = ai.uid,
             special = special,
-            hidden = hidden,
             granted = granted,
             icon = icon
         )

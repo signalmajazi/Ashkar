@@ -11,13 +11,11 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
-import kotlinx.coroutines.launch
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -62,10 +60,10 @@ fun PrivacyScreen(state: AppState) {
                     fontSize = 12.5.sp, color = NG.Text
                 )
                 Spacer(Modifier.height(8.dp))
-                LabelValue("بررسی امنیتی", "اسکن برنامه‌های نصب‌شده و فایل‌های APK برای پیدا کردن برنامه‌های مشکوک")
+                LabelValue("بررسی دستگاه", "بررسی یکپارچگی دستگاه، دسترسی‌های ویژه و برنامه‌های بدون آیکون")
                 LabelValue("مدیریت حافظه", "نمایش حجم فایل‌های موقت، فایل‌های قدیمی، بسته‌های APK و باقی‌مانده‌ها")
                 LabelValue("افزایش سرعت", "آزادکردن رم با بستن برنامه‌های درحال اجرا در پس‌زمینه")
-                LabelValue("کنترل اینترنت", "قطع اینترنت برنامه‌های انتخابی و مسدودکردن دامنه‌های تبلیغاتی و ردیاب با VPN محلی")
+                LabelValue("پایش شبکه", "دیدن پرس‌وجوهای DNS و مسدودکردن دامنه‌های تبلیغاتی و ردیاب با VPN محلی")
                 LabelValue("کنترل برنامه‌ها", "مدیریت مجوزها، اعلان‌ها، تعلیق و حذف برنامه‌های نصب‌شده")
                 LabelValue("گزارش مصرف", "نمایش مصرف باتری، اینترنت و فضای ذخیره‌سازی برنامه‌ها")
             }
@@ -107,9 +105,9 @@ fun PrivacyScreen(state: AppState) {
         item {
             NgCard(title = "دسترسی‌هایی که می‌گیریم و چرا", icon = Icons.Rounded.Security) {
                 Text(
-                    "فهرست برنامه‌ها: برای بررسی بدافزار، کنترل مجوز و حذف برنامه.\n" +
+                    "فهرست برنامه‌ها: برای کنترل مجوز و حذف برنامه.\n" +
                         "دسترسی به همهٔ فایل‌ها: فقط برای پیدا کردن و حذف فایل‌های APK و محاسبهٔ حجم حافظه.\n" +
-                        "سرویس VPN محلی: فقط برای قطع اینترنت برنامه‌های انتخابی و مسدودکردن دامنه‌های ردیاب؛ ترافیک ذخیره یا ارسال نمی‌شود.\n" +
+                        "سرویس VPN محلی: فقط برای دیدن پرس‌وجوهای DNS و مسدودکردن دامنه‌های ردیاب؛ ترافیک ذخیره یا ارسال نمی‌شود.\n" +
                         "آمار استفاده: فقط اگر خودت فعال کنی، برای نمایش مصرف باتری و اینترنت.\n" +
                         "مدیر دستگاه: فقط اگر خودت فعال کنی، برای تعلیق و مخفی‌سازی برنامه‌ها.",
                     fontSize = 11.5.sp, color = NG.Muted
@@ -263,16 +261,6 @@ private data class ApkFile(
     val uri: Uri?
 )
 
-/** خلاصهٔ نظر امنیتی محتوای فایل APK؛ null یعنی نشانهٔ مشکوکی نبود */
-private fun verdictOf(indicators: List<String>): String? {
-    val parts = ArrayList<String>()
-    if (indicators.any { it.startsWith("RANSOM:") }) parts.add("نشانهٔ باج‌افزار")
-    if (indicators.any { it.startsWith("BANKSUM:") }) parts.add("نشانهٔ بدافزار بانکی")
-    if (indicators.any { it.startsWith("EVASION:") }) parts.add("کد پنهان‌کار یا نصب‌کنندهٔ درون‌برنامه")
-    if (indicators.any { it.startsWith("ENTRY:") && it.endsWith(".apk") }) parts.add("بستهٔ APK جاسازی‌شده")
-    return if (parts.isEmpty()) null else parts.joinToString("، ")
-}
-
 private fun scanApkFiles(): List<ApkFile> {
     val out = ArrayList<ApkFile>()
     val seen = HashSet<String>()
@@ -328,10 +316,6 @@ fun ApkFilesScreen(state: AppState, scope: CoroutineScope) {
     var files by remember { mutableStateOf<List<ApkFile>>(emptyList()) }
     var loading by remember { mutableStateOf(false) }
     var tick by remember { mutableIntStateOf(0) }
-    var checking by remember { mutableStateOf(false) }
-    var verdicts by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
-    val uiScope = rememberCoroutineScope()
-
     val deleteLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.StartIntentSenderForResult()
     ) { tick++ }
@@ -372,30 +356,6 @@ fun ApkFilesScreen(state: AppState, scope: CoroutineScope) {
             } catch (_: Exception) {
                 state.message = "پنجرهٔ حذف باز نشد"
             }
-        }
-    }
-
-    fun checkApks() {
-        if (checking || files.isEmpty()) return
-        checking = true
-        uiScope.launch {
-            val found = withContext(Dispatchers.IO) {
-                val m = HashMap<String, String>()
-                files.take(120).forEach { f ->
-                    if (f.path.isNotEmpty()) {
-                        try {
-                            verdictOf(ir.ashkar.app.core.ApkContentScan.scan(f.path).indicators)
-                                ?.let { m[f.path] = it }
-                        } catch (_: Exception) {
-                        }
-                    }
-                }
-                m
-            }
-            verdicts = found
-            checking = false
-            state.message = if (found.isEmpty()) "در فایل‌های بررسی‌شده نشانهٔ مشکوکی نبود"
-            else "${found.size} فایل مشکوک پیدا شد"
         }
     }
 
@@ -468,19 +428,6 @@ fun ApkFilesScreen(state: AppState, scope: CoroutineScope) {
                         ) { deleteItems(files) }
                     }
                 }
-                if (files.isNotEmpty()) {
-                    Spacer(Modifier.height(8.dp))
-                    GhostButton(
-                        text = if (checking) "در حال بررسی محتوا…" else "بررسی امنیتی محتوای فایل‌ها",
-                        icon = Icons.Rounded.Security,
-                        enabled = !checking,
-                        modifier = Modifier.fillMaxWidth()
-                    ) { checkApks() }
-                    if (!checking && verdicts.isNotEmpty()) {
-                        Spacer(Modifier.height(6.dp))
-                        StatusChip("${verdicts.size} فایل مشکوک", NG.Danger)
-                    }
-                }
             }
         }
 
@@ -498,15 +445,6 @@ fun ApkFilesScreen(state: AppState, scope: CoroutineScope) {
                             Spacer(Modifier.height(2.dp))
                             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                 StatusChip(bytesText(f.size), NG.Teal, compact = true)
-                                val v = verdicts[f.path]
-                                if (v != null) {
-                                    StatusChip("مشکوک", NG.Danger, compact = true)
-                                }
-                            }
-                            val v = verdicts[f.path]
-                            if (v != null) {
-                                Spacer(Modifier.height(3.dp))
-                                Text(v, fontSize = 10.5.sp, color = NG.Danger, maxLines = 2)
                             }
                         }
                         Spacer(Modifier.width(8.dp))
