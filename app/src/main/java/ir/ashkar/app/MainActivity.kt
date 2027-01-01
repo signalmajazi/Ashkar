@@ -125,7 +125,7 @@ class MainActivity : FragmentActivity() {
             Prefs.lockBgAt = 0L
         }
         if (::state.isInitialized) {
-            state.vpnOn = AshkarVpnService.running
+            state.vpnOn = AshkarVpnService.isActive()
             state.markResumed()
             state.locked = Prefs.lockEnabled && Prefs.lockActive
             if (state.scan != null) state.refreshAccess(lifecycleScope)

@@ -158,7 +158,7 @@ private fun PermCard(
 fun PermissionGuideScreen(state: AppState, onToggleVpn: () -> Unit) {
     val ctx = LocalContext.current
     var refresh by remember { mutableStateOf(0) }
-    val vpn = remember(state.vpnOn, refresh, state.resumeTick) { AshkarVpnService.running || state.vpnOn }
+    val vpn = remember(state.vpnOn, refresh, state.resumeTick) { AshkarVpnService.isActive() || state.vpnOn }
     val needs = remember(state.vpnOn, refresh, state.resumeTick) { permNeeds(ctx, vpn) }
 
     LazyColumn(

@@ -45,11 +45,11 @@ fun ControlScreen(state: AppState, scope: CoroutineScope, onStartVpn: () -> Unit
     var query by remember { mutableStateOf("") }
     var blocked by remember { mutableStateOf(AppControl.blockedApps()) }
     var expanded by remember { mutableStateOf<String?>(null) }
-    var vpnOn by remember { mutableStateOf(AshkarVpnService.running) }
+    var vpnOn by remember { mutableStateOf(AshkarVpnService.isActive()) }
 
     LaunchedEffect(Unit) {
         while (true) {
-            vpnOn = AshkarVpnService.running
+            vpnOn = AshkarVpnService.isActive()
             delay(1500)
         }
     }
@@ -80,7 +80,7 @@ fun ControlScreen(state: AppState, scope: CoroutineScope, onStartVpn: () -> Unit
                 MiniButton("تازه‌سازی", Icons.Rounded.Refresh, NG.Teal) {
                     admin = AppControl.isAdminActive(ctx)
                     owner = AppControl.isDeviceOwner(ctx)
-                    vpnOn = AshkarVpnService.running
+                    vpnOn = AshkarVpnService.isActive()
                 }
             }
         }
@@ -269,7 +269,7 @@ fun ControlScreen(state: AppState, scope: CoroutineScope, onStartVpn: () -> Unit
                         icon = Icons.Rounded.VpnKey,
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        if (AshkarVpnService.running) AshkarVpnService.reload(ctx) else onStartVpn()
+                        if (AshkarVpnService.isActive()) AshkarVpnService.reload(ctx) else onStartVpn()
                     }
                     Spacer(Modifier.height(6.dp))
                     Text("اگر پنجرهٔ اجازهٔ VPN آمد تأیید کنید.", fontSize = 11.sp, color = NG.Muted)
@@ -305,10 +305,10 @@ fun ControlScreen(state: AppState, scope: CoroutineScope, onStartVpn: () -> Unit
                 onBlock = { want ->
                     blocked = AppControl.setInternetBlocked(ctx, app.pkg, want)
                     vpnOn = try {
-                        if (AshkarVpnService.running) AshkarVpnService.reload(ctx)
-                        AshkarVpnService.running
+                        if (AshkarVpnService.isActive()) AshkarVpnService.reload(ctx)
+                        AshkarVpnService.isActive()
                     } catch (_: Exception) {
-                        AshkarVpnService.running
+                        AshkarVpnService.isActive()
                     }
                 }
             )

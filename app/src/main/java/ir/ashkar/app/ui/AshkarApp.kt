@@ -104,7 +104,7 @@ class AppState(val ctx: Context) {
     var lastScan by mutableStateOf(0L)
     var hasUsage by mutableStateOf(false)
 
-    var vpnOn by mutableStateOf(AshkarVpnService.running)
+    var vpnOn by mutableStateOf(AshkarVpnService.isActive())
     var dns by mutableStateOf<List<DnsEntry>>(emptyList())
 
     var threat by mutableStateOf<ThreatReport?>(null)
@@ -386,7 +386,9 @@ fun computeScore(scan: ScanResult?, integrity: List<IntegrityItem>, threat: Thre
 
 fun startVpn(ctx: Context) {
     try {
-        ContextCompat.startForegroundService(ctx, Intent(ctx, AshkarVpnService::class.java))
+        val intent = Intent(ctx, AshkarVpnService::class.java)
+            .setAction(AshkarVpnService.ACTION_START)
+        ContextCompat.startForegroundService(ctx, intent)
     } catch (_: Exception) {
     }
 }
@@ -425,7 +427,7 @@ fun AshkarApp(state: AppState, scope: CoroutineScope) {
     }
 
     fun toggleVpn() {
-        if (AshkarVpnService.running) {
+        if (AshkarVpnService.isActive()) {
             AshkarVpnService.stop(ctx)
             state.vpnOn = false
         } else {
@@ -439,12 +441,12 @@ fun AshkarApp(state: AppState, scope: CoroutineScope) {
     }
 
     LaunchedEffect(Unit) {
-        state.vpnOn = AshkarVpnService.running
+        state.vpnOn = AshkarVpnService.isActive()
         state.scanAll(scope)
     }
     LaunchedEffect(state.tab) {
         while (true) {
-            state.vpnOn = AshkarVpnService.running
+            state.vpnOn = AshkarVpnService.isActive()
             if (state.tab == Tab.Net) state.refreshDns()
             delay(2500)
         }

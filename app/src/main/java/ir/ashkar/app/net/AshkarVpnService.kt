@@ -37,12 +37,20 @@ class AshkarVpnService : VpnService() {
         @Volatile
         var upstreamDns: String = "1.1.1.1"
 
+        const val ACTION_START = "ir.ashkar.app.ACTION_START_VPN"
         const val ACTION_STOP = "ir.ashkar.app.ACTION_STOP_VPN"
         const val ACTION_RELOAD = "ir.ashkar.app.ACTION_RELOAD_VPN"
         private const val CHANNEL = "ashkar_vpn"
         private const val NOTIF_ID = 101
         private const val VPN_ADDR = "10.111.222.1"
         private const val DNS_ADDR = "10.111.222.2"
+
+        /** نمونهٔ زندهٔ سرویس؛ برای خاموش‌کردن مستقیم حتی وقتی running=false است */
+        @Volatile
+        private var instance: AshkarVpnService? = null
+
+        /** سرویس واقعاً فعال است؟ (تونل برقرار یا نمونهٔ سرویس زنده) */
+        fun isActive(): Boolean = running || instance != null
 
         fun stop(ctx: Context) {
             running = false
@@ -51,6 +59,27 @@ class AshkarVpnService : VpnService() {
             } catch (_: Exception) {
             }
             Prefs.vpnWanted = false
+            val inst = instance
+            if (inst != null) {
+                val main = android.os.Looper.getMainLooper()
+                if (android.os.Looper.myLooper() === main) {
+                    try {
+                        inst.shutdownAndStop()
+                    } catch (_: Exception) {
+                    }
+                } else {
+                    try {
+                        android.os.Handler(main).post {
+                            try {
+                                inst.shutdownAndStop()
+                            } catch (_: Exception) {
+                            }
+                        }
+                    } catch (_: Exception) {
+                    }
+                }
+            }
+            // در هر حال از مسیر سیستم هم درخواست توقف می‌دهیم
             try {
                 ctx.stopService(Intent(ctx, AshkarVpnService::class.java))
             } catch (_: Exception) {
@@ -59,7 +88,7 @@ class AshkarVpnService : VpnService() {
 
         /** تونل را با فهرست تازهٔ برنامه‌های اینترنت‌مسدود دوباره می‌سازد (اگر روشن باشد) */
         fun reload(ctx: Context) {
-            if (!running) return
+            if (!isActive()) return
             try {
                 ctx.startService(
                     Intent(ctx, AshkarVpnService::class.java).setAction(ACTION_RELOAD)
@@ -67,6 +96,11 @@ class AshkarVpnService : VpnService() {
             } catch (_: Exception) {
             }
         }
+    }
+
+    override fun onCreate() {
+        super.onCreate()
+        instance = this
     }
 
     private var tun: ParcelFileDescriptor? = null
@@ -80,32 +114,37 @@ class AshkarVpnService : VpnService() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         Prefs.init(this)
-        if (intent?.action == ACTION_STOP) {
+        val action = intent?.action
+        if (action == ACTION_STOP) {
             Prefs.vpnWanted = false
-            shutdown()
-            stopSelf()
+            shutdownAndStop()
             return START_NOT_STICKY
         }
-        if (intent?.action == ACTION_RELOAD) {
+        if (action == ACTION_START) {
+            Prefs.vpnWanted = true
+            DnsLog.init(this)
+            try {
+                startForegroundCompat()
+            } catch (_: Exception) {
+            }
+            if (!running) startTunnel()
+            return START_STICKY
+        }
+        if (action == ACTION_RELOAD) {
             if (!Prefs.vpnWanted) {
-                shutdown()
-                stopSelf()
+                shutdownAndStop()
                 return START_NOT_STICKY
             }
             DnsLog.init(this)
             restartTunnel()
             return START_STICKY
         }
-        // اگر گوشی سرویس را خودش دوباره راه انداخته ولی کاربر توقف زده بود، دوباره روشن نشود
-        if (intent == null && !Prefs.vpnWanted) {
-            running = false
-            try {
-                stopSelf()
-            } catch (_: Exception) {
-            }
+        // سرویس بدون اقدام مشخص (مثلاً راه‌اندازی دوباره توسط سیستم) فقط وقتی ادامه می‌دهد
+        // که کاربر قبلاً دکمهٔ شروع را زده باشد؛ هرگز خودش VPN را روشن نمی‌کند.
+        if (!Prefs.vpnWanted) {
+            shutdownAndStop()
             return START_NOT_STICKY
         }
-        Prefs.vpnWanted = true
         DnsLog.init(this)
         try {
             startForegroundCompat()
@@ -113,6 +152,15 @@ class AshkarVpnService : VpnService() {
         }
         if (!running) startTunnel()
         return START_STICKY
+    }
+
+    /** خاموش‌کردن کامل سرویس و اعلان آن */
+    private fun shutdownAndStop() {
+        shutdown()
+        try {
+            stopSelf()
+        } catch (_: Exception) {
+        }
     }
 
     /** پاک‌سازی کامل تونل، اعلان و نخ‌ها هنگام توقف */
@@ -145,7 +193,7 @@ class AshkarVpnService : VpnService() {
 
     /** بستن تونل قبلی و ساخت دوباره با فهرست تازهٔ برنامه‌های مسدودشده */
     private fun restartTunnel() {
-        val wasRunning = running
+        val wasRunning = running || Prefs.vpnWanted
         running = false
         try {
             tun?.close()
@@ -180,7 +228,7 @@ class AshkarVpnService : VpnService() {
             .setContentIntent(open)
             .setOngoing(true)
             .addAction(
-                Notification.Action.Builder(null, "توقف", stop).build()
+                Notification.Action.Builder(null, getString(R.string.vpn_action_stop), stop).build()
             )
         val notif = builder.build()
         val type = if (Build.VERSION.SDK_INT >= 34) {
@@ -226,13 +274,20 @@ class AshkarVpnService : VpnService() {
                 builder.setSession("آشکار — پایش DNS")
                 builder.addRoute(DNS_ADDR, 32)
             }
-            val fd = builder.establish() ?: return
+            val fd = builder.establish()
+            if (fd == null) {
+                // اجازهٔ VPN پس گرفته شده یا تونل ساخته نشد؛ نباید اعلان «فعال» باقی بماند
+                Prefs.vpnWanted = false
+                shutdownAndStop()
+                return
+            }
             tun = fd
             running = true
             worker = Thread({ loop(fd) }, "ashkar-vpn-loop").also { it.start() }
         } catch (_: Exception) {
             running = false
-            stopSelf()
+            Prefs.vpnWanted = false
+            shutdownAndStop()
         }
     }
 
@@ -415,13 +470,14 @@ class AshkarVpnService : VpnService() {
     }
 
     override fun onRevoke() {
+        Prefs.init(this)
         Prefs.vpnWanted = false
-        shutdown()
-        stopSelf()
+        shutdownAndStop()
         super.onRevoke()
     }
 
     override fun onDestroy() {
+        if (instance === this) instance = null
         shutdown()
         super.onDestroy()
     }

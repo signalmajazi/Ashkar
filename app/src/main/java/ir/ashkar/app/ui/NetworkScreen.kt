@@ -143,7 +143,7 @@ fun NetworkScreen(state: AppState, scope: CoroutineScope, onToggleVpn: () -> Uni
                             icon = Icons.Rounded.VpnKey,
                             modifier = Modifier.weight(1f)
                         ) {
-                            if (AshkarVpnService.running) AshkarVpnService.reload(ctx) else onToggleVpn()
+                            if (AshkarVpnService.isActive()) AshkarVpnService.reload(ctx) else onToggleVpn()
                         }
                     } else if (blockedNow.isNotEmpty() && state.vpnOn) {
                         GhostButton(

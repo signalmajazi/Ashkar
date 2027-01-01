@@ -1,10 +1,11 @@
 package ir.ashkar.app.core
 
 import android.app.ActivityManager
+import android.app.usage.UsageEvents
 import android.app.usage.UsageStatsManager
 import android.content.Context
-import android.content.pm.PackageManager
-import android.os.Build
+import android.content.Intent
+import android.content.pm.ApplicationInfo
 
 /** وضعیت زندهٔ رم و برنامه‌های در حال اجرا */
 data class RamSnapshot(
@@ -25,19 +26,36 @@ data class RamSnapshot(
 data class BoostResult(
     val closed: Int,
     val freedRam: Long,
-    val freedCache: Long
+    val freedCache: Long,
+    val privileged: Boolean = false,
+    val forceStopped: Int = 0
 ) {
     val totalFreed: Long get() = freedRam + freedCache
 }
 
 /**
- * افزایش سرعت رم: بستن برنامه‌های پس‌زمینه با killBackgroundProcesses (بدون روت)
- * و پاک‌کردن کش خود آشکار. «برنامه‌های در حال اجرا» از دو مسیر واقعی خوانده می‌شوند:
- * فهرست پردازش‌های در حال اجرای سیستم و رویدادهای استفادهٔ اخیر (اگر دسترسی آمار استفاده باشد).
+ * افزایش سرعت رم.
+ * - اگر Shizuku فعال و مجاز باشد: بستن کامل برنامه‌ها با am force-stop (همان کار
+ *   «امنیت شیائومی» که مجوز سیستمی FORCE_STOP_PACKAGES دارد) و در نتیجه آزادشدن واقعی رم.
+ * - بدون Shizuku: فقط درخواست بستن پس‌زمینه با killBackgroundProcesses که اندروید
+ *   به برنامه‌های عادی اجازهٔ قوی‌تری نمی‌دهد؛ برنامه‌ها ممکن است خودشان دوباره باز شوند.
+ * freedRam همیشه تفاضل واقعی رم آزاد قبل و بعد از عملیات است.
  */
 object RamBooster {
 
-    private const val RECENT_WINDOW_MS = 15L * 60L * 1000L
+    /** پنجرهٔ زمانی «همین حالا در پس‌زمینه بوده» */
+    private const val RECENT_WINDOW_MS = 30L * 60L * 1000L
+
+    /** برنامه‌های حیاتی که هرگز نباید بسته شوند */
+    private val PROTECTED = setOf(
+        "android",
+        "com.android.systemui",
+        "com.android.phone",
+        "com.android.bluetooth",
+        "com.android.networkstack",
+        "com.android.networkstack.process",
+        "com.android.settings"
+    )
 
     fun snapshot(ctx: Context, all: List<AppEntry>): RamSnapshot {
         val am = ctx.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
@@ -58,36 +76,9 @@ object RamBooster {
         val byPkg = all.associateBy { it.pkg }
         val ownPkg = ctx.packageName
         val running = linkedSetOf<String>()
-
-        // ۱) پردازش‌های واقعاً در حال اجرا (روی اندروید جدید فقط برنامه‌های خودمان را می‌دهد)
-        try {
-            am?.runningAppProcesses?.forEach { p ->
-                if (p.importance <= ActivityManager.RunningAppProcessInfo.IMPORTANCE_VISIBLE) {
-                    running.add(p.processName.substringBefore(':'))
-                }
-            }
-        } catch (_: Exception) {
-        }
-
-        // ۲) برنامه‌هایی که در ۱۵ دقیقهٔ گذشته باز شده‌اند (تقریب نزدیک به «در حال اجرا» در MIUI)
-        var usedStats = false
-        try {
-            val usm = ctx.getSystemService(Context.USAGE_STATS_SERVICE) as? UsageStatsManager
-            if (usm != null) {
-                val now = System.currentTimeMillis()
-                val stats = usm.queryUsageStats(UsageStatsManager.INTERVAL_DAILY, now - 24L * 3600_000L, now)
-                if (stats != null) {
-                    usedStats = true
-                    for (s in stats) {
-                        if (s.lastTimeUsed >= now - RECENT_WINDOW_MS) running.add(s.packageName)
-                    }
-                }
-            }
-        } catch (_: Exception) {
-        }
+        val usedStats = collectRunning(ctx, am, running)
 
         running.remove(ownPkg)
-        // برنامه‌های خود سیستم مثل لانچر/تنظیمات همیشه در حال اجرا هستند و بستنشان بی‌فایده است
         val candidates = running.mapNotNull { byPkg[it] }
             .filter { it.enabled && it.pkg != ownPkg }
         val third = candidates.filter { !it.system }.sortedBy { it.label }
@@ -107,25 +98,102 @@ object RamBooster {
     }
 
     /**
-     * بستن برنامه‌های انتخاب‌شده و پاک‌کردن کش خود برنامه.
-     * freedRam تفاضل رم آزاد قبل و بعد است و فقط عدد واقعاً آزادشده برگردانده می‌شود.
+     * برنامه‌های پس‌زمینه را از سه منبع جمع می‌کند:
+     * ۱) پردازش‌های واقعاً در حال اجرای سیستم (روی اندروید جدید فقط برنامه‌های خودمان)
+     * ۲) رویدادهای اخیر باز/بسته شدن برنامه‌ها (آخرین وضعیت هر برنامه در ۶ ساعت گذشته)
+     * ۳) آمار استفادهٔ ۱۵ دقیقهٔ اخیر (اگر دسترسی «آمار استفاده» فعال باشد)
+     * خروجی: آیا آمار استفاده در دسترس بود؟
+     */
+    private fun collectRunning(ctx: Context, am: ActivityManager?, out: MutableSet<String>): Boolean {
+        try {
+            am?.runningAppProcesses?.forEach { p ->
+                if (p.importance <= ActivityManager.RunningAppProcessInfo.IMPORTANCE_VISIBLE) {
+                    out.add(p.processName.substringBefore(':'))
+                }
+            }
+        } catch (_: Exception) {
+        }
+
+        var usedStats = false
+        try {
+            val usm = ctx.getSystemService(Context.USAGE_STATS_SERVICE) as? UsageStatsManager
+            if (usm != null) {
+                val now = System.currentTimeMillis()
+                try {
+                    val events = usm.queryEvents(now - 6L * 3600_000L, now)
+                    if (events != null) {
+                        usedStats = true
+                        val lastFg = HashMap<String, Long>()
+                        val lastBg = HashMap<String, Long>()
+                        val e = UsageEvents.Event()
+                        while (events.hasNextEvent()) {
+                            events.getNextEvent(e)
+                            val pkg = e.packageName ?: continue
+                            val ts = e.timeStamp
+                            when (e.eventType) {
+                                UsageEvents.Event.ACTIVITY_RESUMED -> lastFg[pkg] = ts
+                                UsageEvents.Event.ACTIVITY_PAUSED,
+                                UsageEvents.Event.ACTIVITY_STOPPED ->
+                                    lastBg[pkg] = maxOf(lastBg[pkg] ?: 0L, ts)
+                            }
+                        }
+                        val cutoff = now - RECENT_WINDOW_MS
+                        for ((pkg, bg) in lastBg) {
+                            if (bg >= cutoff && (lastFg[pkg] ?: 0L) <= bg) out.add(pkg)
+                        }
+                    }
+                } catch (_: Exception) {
+                }
+                try {
+                    val stats = usm.queryUsageStats(
+                        UsageStatsManager.INTERVAL_DAILY, now - 24L * 3600_000L, now
+                    )
+                    if (stats != null) {
+                        usedStats = true
+                        for (s in stats) {
+                            if (s.lastTimeUsed >= now - 15L * 60L * 1000L) out.add(s.packageName)
+                        }
+                    }
+                } catch (_: Exception) {
+                }
+            }
+        } catch (_: Exception) {
+        }
+        return usedStats
+    }
+
+    /**
+     * بستن برنامه‌های انتخاب‌شده. با Shizuku بستن کامل (force-stop) انجام می‌شود،
+     * در غیر این صورت فقط درخواست بستن پس‌زمینه فرستاده می‌شود.
      */
     fun boost(ctx: Context, packages: List<String>): BoostResult {
         val am = ctx.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
         val before = availMem(am)
-        var closed = 0
-        val ownPkg = ctx.packageName
-        for (pkg in packages.distinct()) {
-            if (pkg == ownPkg) continue
-            try {
-                am?.killBackgroundProcesses(pkg)
-                closed++
-            } catch (_: Exception) {
+        val targets = stopTargets(ctx, packages)
+        val privileged = targets.isNotEmpty() &&
+            PrivilegedStop.state(ctx) == PrivilegedStop.State.READY
+        var forceStopped = 0
+        var requested = 0
+        if (privileged) {
+            forceStopped = PrivilegedStop.forceStop(ctx, targets)
+            for (pkg in targets) {
+                try {
+                    am?.killBackgroundProcesses(pkg)
+                } catch (_: Exception) {
+                }
+            }
+        } else {
+            for (pkg in targets) {
+                try {
+                    am?.killBackgroundProcesses(pkg)
+                    requested++
+                } catch (_: Exception) {
+                }
             }
         }
         // کمی صبر تا سیستم فرصت آزادسازی حافظه را داشته باشد
         try {
-            Thread.sleep(250)
+            Thread.sleep(if (privileged) 450 else 250)
         } catch (_: Exception) {
         }
         val after = availMem(am)
@@ -135,7 +203,42 @@ object RamBooster {
         } catch (_: Exception) {
             0L
         }
-        return BoostResult(closed = closed, freedRam = freedRam, freedCache = freedCache)
+        return BoostResult(
+            closed = if (privileged) forceStopped else requested,
+            freedRam = freedRam,
+            freedCache = freedCache,
+            privileged = privileged,
+            forceStopped = forceStopped
+        )
+    }
+
+    /** فهرست نهایی برنامه‌هایی که امن است بسته شوند */
+    private fun stopTargets(ctx: Context, packages: List<String>): List<String> {
+        val ownPkg = ctx.packageName
+        val home = homePackages(ctx)
+        return packages.distinct().filter { pkg ->
+            if (pkg.isBlank() || pkg == ownPkg || pkg in PROTECTED || pkg in home) {
+                return@filter false
+            }
+            if (pkg.startsWith("com.android.providers.")) return@filter false
+            try {
+                val ai = ctx.packageManager.getApplicationInfo(pkg, 0)
+                (ai.flags and ApplicationInfo.FLAG_STOPPED) == 0 &&
+                    (ai.flags and ApplicationInfo.FLAG_PERSISTENT) == 0
+            } catch (_: Exception) {
+                false
+            }
+        }
+    }
+
+    private fun homePackages(ctx: Context): Set<String> {
+        return try {
+            val i = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+            ctx.packageManager.queryIntentActivities(i, 0)
+                .map { it.activityInfo.packageName }.toSet()
+        } catch (_: Exception) {
+            emptySet()
+        }
     }
 
     private fun availMem(am: ActivityManager?): Long {
@@ -148,33 +251,16 @@ object RamBooster {
         }
     }
 
-    /** برنامه‌های قابل‌بستن فعلی را بدون نیاز به اسکن کامل برمی‌گرداند (برای ابزارک) */
+    /** برنامه‌های سوم‌شخص قابل‌بستن فعلی، بدون نیاز به اسکن کامل (برای ابزارک) */
     fun runningPackages(ctx: Context): List<String> {
         val out = linkedSetOf<String>()
-        try {
-            val am = ctx.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
-            am?.runningAppProcesses?.forEach { p ->
-                if (p.importance <= ActivityManager.RunningAppProcessInfo.IMPORTANCE_VISIBLE) {
-                    out.add(p.processName.substringBefore(':'))
-                }
-            }
-        } catch (_: Exception) {
-        }
-        try {
-            val usm = ctx.getSystemService(Context.USAGE_STATS_SERVICE) as? UsageStatsManager
-            val now = System.currentTimeMillis()
-            usm?.queryUsageStats(UsageStatsManager.INTERVAL_DAILY, now - 24L * 3600_000L, now)?.forEach { s ->
-                if (s.lastTimeUsed >= now - RECENT_WINDOW_MS) out.add(s.packageName)
-            }
-        } catch (_: Exception) {
-        }
+        val am = ctx.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
+        collectRunning(ctx, am, out)
         out.remove(ctx.packageName)
-        val pm = ctx.packageManager
-        return out.filter { pkg ->
+        return stopTargets(ctx, out.toList()).filter { pkg ->
             try {
-                val ai = pm.getApplicationInfo(pkg, 0)
-                (ai.flags and android.content.pm.ApplicationInfo.FLAG_SYSTEM) == 0 &&
-                    pkg != "android" && pkg != "com.android.systemui"
+                val ai = ctx.packageManager.getApplicationInfo(pkg, 0)
+                (ai.flags and ApplicationInfo.FLAG_SYSTEM) == 0
             } catch (_: Exception) {
                 false
             }

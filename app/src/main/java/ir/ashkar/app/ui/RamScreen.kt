@@ -30,9 +30,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import ir.ashkar.app.core.PrivilegedStop
 import ir.ashkar.app.core.RamBooster
 import ir.ashkar.app.core.RamSnapshot
 import ir.ashkar.app.core.SpecialAccess
+import rikka.shizuku.Shizuku
 import ir.ashkar.app.widget.RamWidgetProvider
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -73,6 +75,21 @@ fun RamScreen(state: AppState, scope: CoroutineScope) {
     var includeSystem by remember { mutableStateOf(true) }
     var resultText by remember { mutableStateOf<String?>(null) }
     var boostTick by remember { mutableIntStateOf(0) }
+    var privState by remember { mutableStateOf(PrivilegedStop.State.NOT_INSTALLED) }
+    var privTick by remember { mutableIntStateOf(0) }
+
+    val privListener = remember {
+        Shizuku.OnRequestPermissionResultListener { req, _ ->
+            if (req == PrivilegedStop.REQ_CODE) privTick++
+        }
+    }
+    DisposableEffect(Unit) {
+        PrivilegedStop.addListener(privListener)
+        onDispose { PrivilegedStop.removeListener(privListener) }
+    }
+    LaunchedEffect(state.resumeTick, privTick) {
+        privState = withContext(Dispatchers.IO) { PrivilegedStop.state(ctx) }
+    }
 
     val apps = state.scan?.apps
     LaunchedEffect(apps, boostTick, state.resumeTick) {
@@ -168,7 +185,7 @@ fun RamScreen(state: AppState, scope: CoroutineScope) {
             ) {
                 RamCheckRow(
                     icon = Icons.Rounded.Apps,
-                    title = "برنامه‌های سوم‌شخص در حال اجرا",
+                    title = "برنامه‌های سوم‌شخص در پس‌زمینه",
                     count = third.size,
                     checked = includeThird && third.isNotEmpty(),
                     enabled = third.isNotEmpty() && !boosting,
@@ -177,7 +194,7 @@ fun RamScreen(state: AppState, scope: CoroutineScope) {
                 HLine()
                 RamCheckRow(
                     icon = Icons.Rounded.SettingsSuggest,
-                    title = "برنامه‌های سیستمی در حال اجرا",
+                    title = "برنامه‌های سیستمی در پس‌زمینه",
                     count = system.size,
                     checked = includeSystem && system.isNotEmpty(),
                     enabled = system.isNotEmpty() && !boosting,
@@ -220,7 +237,10 @@ fun RamScreen(state: AppState, scope: CoroutineScope) {
                             val res = withContext(Dispatchers.IO) {
                                 RamBooster.boost(ctx, targets)
                             }
-                            resultText = "«${ramSizeShort(res.totalFreed)}» آزاد شد • ${ramFa(res.closed.toString())} برنامه بسته شد"
+                            resultText = if (res.privileged)
+                                "«${ramSizeShort(res.totalFreed)}» آزاد شد • ${ramFa(res.forceStopped.toString())} برنامه به‌طور کامل بسته شد"
+                            else
+                                "«${ramSizeShort(res.totalFreed)}» آزاد شد • ${ramFa(res.closed.toString())} برنامه از پس‌زمینه بسته شد"
                             state.message = resultText
                             boosting = false
                             boostTick++
@@ -245,8 +265,12 @@ fun RamScreen(state: AppState, scope: CoroutineScope) {
                 Icon(Icons.Rounded.Shield, null, tint = NG.Faint, modifier = Modifier.size(12.dp))
                 Spacer(Modifier.width(5.dp))
                 Text(
-                    "بدون روت • فقط برنامه‌های پس‌زمینه بسته می‌شوند",
-                    fontSize = 10.sp, color = NG.Faint
+                    if (privState == PrivilegedStop.State.READY)
+                        "بدون روت • بستن کامل برنامه‌ها با Shizuku فعال است"
+                    else
+                        "بدون روت • برای بستن کامل، Shizuku را در پایین فعال کنید",
+                    fontSize = 10.sp, color = NG.Faint,
+                    textAlign = TextAlign.Center
                 )
             }
         }
@@ -275,7 +299,7 @@ fun RamScreen(state: AppState, scope: CoroutineScope) {
             if (includeSystem) addAll(system)
         }
         if (list.isNotEmpty()) {
-            item { SectionTitle("برنامه‌های در حال اجرا (${ramFa(list.size.toString())})") }
+            item { SectionTitle("برنامه‌های پس‌زمینه (${ramFa(list.size.toString())})") }
             items(list.size) { i ->
                 val a = list[i]
                 Row(
@@ -300,6 +324,59 @@ fun RamScreen(state: AppState, scope: CoroutineScope) {
                             if (a.system) "برنامهٔ سیستمی" else "برنامهٔ نصب‌شده",
                             fontSize = 10.sp, color = NG.Muted, maxLines = 1
                         )
+                    }
+                }
+            }
+        }
+
+        // بستن کامل برنامه‌ها مثل «امنیت شیائومی» با Shizuku
+        item {
+            NgCard(title = "بستن کامل مثل امنیت شیائومی", icon = Icons.Rounded.Security) {
+                Text(
+                    "امنیت شیائومی یک برنامهٔ سیستمی است و با مجوز ویژهٔ FORCE_STOP_PACKAGES برنامه‌ها را از راه ActivityManager.forceStopPackage کامل می‌بندد. اندروید این مجوز را به برنامه‌های عادی نمی‌دهد و فقط پوستهٔ ADB آن را دارد. آشکار با Shizuku (برنامهٔ متن‌باز) همین مجوز ADB را می‌گیرد تا برنامه‌ها را کامل ببندد و رم را واقعاً خالی کند — بدون روت.",
+                    fontSize = 11.5.sp, color = NG.Muted
+                )
+                Spacer(Modifier.height(10.dp))
+                when (privState) {
+                    PrivilegedStop.State.READY -> Text(
+                        "Shizuku فعال و مجاز است • برنامه‌ها به‌طور کامل بسته می‌شوند",
+                        fontSize = 11.5.sp, color = NG.Ok, fontWeight = FontWeight.Bold
+                    )
+                    PrivilegedStop.State.NO_PERMISSION -> {
+                        Text(
+                            "Shizuku در حال اجراست ولی اجازهٔ آشکار داده نشده است.",
+                            fontSize = 11.5.sp, color = NG.Muted
+                        )
+                        Spacer(Modifier.height(10.dp))
+                        GhostButton(
+                            text = "دادن اجازه به آشکار",
+                            icon = Icons.Rounded.Key,
+                            modifier = Modifier.fillMaxWidth()
+                        ) { PrivilegedStop.requestPermission() }
+                    }
+                    PrivilegedStop.State.NOT_RUNNING -> {
+                        Text(
+                            "Shizuku نصب است ولی سرویس آن روشن نیست. Shizuku را باز کنید و با «Wireless debugging» یا ADB شروع کنید.",
+                            fontSize = 11.5.sp, color = NG.Muted
+                        )
+                        Spacer(Modifier.height(10.dp))
+                        GhostButton(
+                            text = "باز کردن Shizuku",
+                            icon = Icons.Rounded.OpenInNew,
+                            modifier = Modifier.fillMaxWidth()
+                        ) { PrivilegedStop.openShizuku(ctx) }
+                    }
+                    PrivilegedStop.State.NOT_INSTALLED -> {
+                        Text(
+                            "برای بستن کامل برنامه‌ها، برنامهٔ Shizuku را از shizuku.rikka.app نصب و روشن کنید، سپس به آشکار اجازه بدهید.",
+                            fontSize = 11.5.sp, color = NG.Muted
+                        )
+                        Spacer(Modifier.height(10.dp))
+                        GhostButton(
+                            text = "راهنمای Shizuku",
+                            icon = Icons.Rounded.OpenInNew,
+                            modifier = Modifier.fillMaxWidth()
+                        ) { PrivilegedStop.openWebsite(ctx) }
                     }
                 }
             }

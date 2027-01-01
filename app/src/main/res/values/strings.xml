@@ -5,6 +5,7 @@
     <string name="vpn_channel_desc">نشانگر فعال بودن پایشگر DNS و فایروال آشکار</string>
     <string name="vpn_notification_title">آشکار — پایشگر شبکه فعال است</string>
     <string name="vpn_notification_text">دامنه‌های درخواستی برنامه‌ها بررسی می‌شوند</string>
+    <string name="vpn_action_stop">توقف</string>
     <string name="device_admin_label">مدیر دستگاه آشکار</string>
     <string name="device_admin_desc">برای لغو یا دادن مجوز برنامه‌ها، تعلیق و مخفی‌سازی آن‌ها</string>
     <string name="widget_label">ابزارک آشکار</string>
