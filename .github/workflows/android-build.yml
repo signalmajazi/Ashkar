@@ -13,11 +13,14 @@ permissions:
 
 jobs:
   build:
+    if: github.event_name != 'push' || !contains(github.event.head_commit.message, '[skip ci]')
     runs-on: ubuntu-latest
 
     steps:
       - name: دریافت کد
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: نصب JDK 17
         uses: actions/setup-java@v4
@@ -40,10 +43,12 @@ jobs:
         with:
           gradle-version: '8.7'
 
-      - name: ساخت APK دیباگ
+      - name: ساخت APK ریلیز (یونیورسال، امضا با کلید ثابت)
+        id: build
         run: |
           set +e
-          gradle assembleDebug --no-daemon --stacktrace > build.log 2>&1
+          BN="${{ github.run_number }}"
+          gradle assembleRelease -PashkarBuildNumber="$BN" --no-daemon --stacktrace > build.log 2>&1
           code=$?
           tail -60 build.log
           if [ $code -ne 0 ]; then
@@ -52,6 +57,22 @@ jobs:
             done
           fi
           exit $code
+
+      - name: نام‌گذاری APK و بررسی امضا
+        if: success()
+        id: apk
+        run: |
+          set -e
+          BN="${{ github.run_number }}"
+          SRC=$(ls app/build/outputs/apk/release/*.apk | head -1)
+          out="app/build/outputs/apk/release/ashkar-universal-v2.0.$BN.apk"
+          cp "$SRC" "$out"
+          cp "$SRC" app/build/outputs/apk/release/app-release.apk
+          ls -lh app/build/outputs/apk/release/
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | tail -1)
+          "$BT/apksigner" verify --print-certs app/build/outputs/apk/release/app-release.apk | head -5 || true
+          echo "file=ashkar-universal-v2.0.$BN.apk" >> "$GITHUB_OUTPUT"
+          echo "tag=v2.0.$BN" >> "$GITHUB_OUTPUT"
 
       - name: ذخیرهٔ لاگ بیلد
         if: always()
@@ -66,16 +87,37 @@ jobs:
         if: success()
         uses: actions/upload-artifact@v4
         with:
-          name: ashkar-debug-apk
-          path: app/build/outputs/apk/debug/*.apk
+          name: ashkar-universal-apk
+          path: |
+            app/build/outputs/apk/release/ashkar-universal-*.apk
+            app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
           retention-days: 30
 
       - name: انتشار APK در Releases
-        if: success() && startsWith(github.ref, 'refs/tags/v')
+        if: success() && github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
         uses: softprops/action-gh-release@v2
         with:
-          files: app/build/outputs/apk/debug/*.apk
+          tag_name: ${{ steps.apk.outputs.tag }}
+          name: آشکار ${{ steps.apk.outputs.tag }}
+          files: |
+            app/build/outputs/apk/release/ashkar-universal-v2.0.*.apk
+            app/build/outputs/apk/release/app-release.apk
           generate_release_notes: true
           draft: false
           prerelease: false
+
+      - name: افزودن ردپای بیلد به نقشهٔ پروژه
+        if: success() && github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: |
+          set -e
+          BN="${{ github.run_number }}"
+          MSG=$(git log -1 --pretty=%s | tr '|' '/' | tr '\n' ' ' | cut -c1-120)
+          RUN="https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+          DL="https://github.com/${{ github.repository }}/releases/download/v2.0.$BN/ashkar-universal-v2.0.$BN.apk"
+          echo "| v2.0.$BN | $(date -u +%Y-%m-%d) | $RUN | $DL | $MSG |" >> docs/BUILD_MAP.md
+          git config user.name "ashkar-bot"
+          git config user.email "actions@users.noreply.github.com"
+          git add docs/BUILD_MAP.md
+          git commit -m "نقشهٔ بیلد: شاخهٔ v2.0.$BN [skip ci]" || true
+          git push origin HEAD:main || true

@@ -1,0 +1,47 @@
+# نقشهٔ پروژه و بیلدهای آشکار
+
+این فایل نقشهٔ زندهٔ برنامه است: هر بیلد یک ردیف در پایان جدول اضافه می‌کند.
+پیش از هر تغییر، همین نقشه را بخوانید تا بدانید هر بخش کجاست و چه چیزی اضافه شده است.
+
+## نقشهٔ کد
+
+| بخش | مسیر | کار |
+| --- | --- | --- |
+| نقطهٔ ورود | `app/src/main/java/ir/ashkar/app/MainActivity.kt` | Activity اصلی |
+| چیدمان برنامه | `app/src/main/java/ir/ashkar/app/AshkarAppRoot.kt` | ریشهٔ Compose |
+| وضعیت و مسیریابی | `app/src/main/java/ir/ashkar/app/ui/AshkarApp.kt` | `AppState`، تب‌ها، زیرصفحه‌ها، نوار پایین، هدر |
+| تم و رنگ‌ها | `app/src/main/java/ir/ashkar/app/ui/Theme.kt` | توکن‌های شیشه‌ای `NG`، پس‌زمینهٔ شفق، تم روشن پیش‌فرض |
+| اجزای مشترک | `app/src/main/java/ir/ashkar/app/ui/Common.kt` | `NgCard`، `PrimaryButton`، `GhostButton`، `MiniButton`، `MetricCard`، سوییچ و نوار پیشرفت |
+| صفحهٔ اول | `app/src/main/java/ir/ashkar/app/ui/DashboardScreen.kt` | حلقهٔ امتیاز، کارت کش (سبک MIUI)، کاشی‌های دسترسی سریع، گزارش هفتگی |
+| برنامه‌ها | `app/src/main/java/ir/ashkar/app/ui/AppsScreen.kt` | فهرست و جزئیات برنامه، آیکون تنبل، مجوزها |
+| دسترسی‌ها | `app/src/main/java/ir/ashkar/app/ui/AccessScreen.kt` | دسترسی‌های ویژه و نمای مجوزها |
+| شبکه | `app/src/main/java/ir/ashkar/app/ui/NetworkScreen.kt` | پایش DNS، فهرست برنامه‌های اینترنتی |
+| بیشتر | `app/src/main/java/ir/ashkar/app/ui/MoreScreen.kt` | منوی بخش‌ها |
+| پاک‌ساز و سلامت | `app/src/main/java/ir/ashkar/app/ui/ToolsScreens.kt` | کش و حافظه، بررسی یکپارچگی |
+| کنترل برنامه‌ها | `app/src/main/java/ir/ashkar/app/ui/ControlScreens.kt` | محدودکردن اینترنت، تعلیق، مخفی‌سازی، قفل حذف، مجوزها |
+| راهنمای مجوزها | `app/src/main/java/ir/ashkar/app/ui/GuideScreens.kt` | توضیح هر مجوز، راهنمای اولین اجرا |
+| به‌روزرسانی | `app/src/main/java/ir/ashkar/app/ui/UpdateScreen.kt` | بررسی GitHub Releases، دانلود، نصب روی نسخهٔ قبل |
+| اطلاعات و تنظیمات | `app/src/main/java/ir/ashkar/app/ui/InfoScreens.kt` | تاریخچه، تنظیمات، درباره |
+| اسکنر | `app/src/main/java/ir/ashkar/app/core/AppScanner.kt` | تحلیل برنامه‌ها (بدون بارگذاری آیکون در اسکن) |
+| کنترل دستگاه | `app/src/main/java/ir/ashkar/app/core/AppControl.kt` | مدیر دستگاه، مجوزها، تعلیق، مخفی‌سازی، قفل حذف، فایروال |
+| دسترسی‌های ویژه | `app/src/main/java/ir/ashkar/app/core/SpecialAccess.kt` | باز کردن صفحهٔ تنظیمات هر مجوز |
+| پاک‌سازی | `app/src/main/java/ir/ashkar/app/core/StorageCleaner.kt` | حافظه و کش هر برنامه |
+| VPN محلی | `app/src/main/java/ir/ashkar/app/net/AshkarVpnService.kt` | DNS محلی، مسدودسازی ردیاب، فایروال برنامه‌ها |
+| تنظیمات ذخیره‌شده | `app/src/main/java/ir/ashkar/app/core/Prefs.kt` | تم، فایروال، وضعیت راهنما، کش برنامه‌های مسدود |
+
+## قابلیت‌های کلیدی
+
+- تم روشن به‌صورت پیش‌فرض؛ گزینه‌های تیره و هماهنگ با گوشی در تنظیمات.
+- راهنمای مجوز در اولین اجرا با توضیح کاربرد هر مجوز.
+- اسکن سریع در پس‌زمینه با بارگذاری تنبل آیکون‌ها.
+- اسکن و پاک‌سازی کش هر برنامه (با دسترسی همهٔ فایل‌ها/آمار استفاده).
+- فایروال اینترنت هر برنامه با VPN محلی (بدون روت).
+- کنترل برنامه‌ها با مدیر دستگاه: مجوز، اعلان، تعلیق، مخفی‌سازی، قفل حذف.
+- به‌روزرسانی درجا با یک لمس؛ همهٔ نسخه‌ها با یک کلید امضا می‌شوند.
+- APK یونیورسال برای همهٔ معماری‌ها.
+
+## جدول بیلدها
+
+| نسخه | تاریخ | اجرای ساخت | لینک دانلود | خلاصه |
+| --- | --- | --- | --- | --- |
+| v1.0.0 | 2026-12-31 | — | https://github.com/signalmajazi/Ashkar/releases/download/v1.0.0/app-debug.apk | نسخهٔ اولیه |
