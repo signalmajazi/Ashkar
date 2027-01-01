@@ -52,3 +52,4 @@
 | v2.0.17 | 2027-01-01 | https://github.com/signalmajazi/Ashkar/actions/runs/53127032632 | https://github.com/signalmajazi/Ashkar/releases/latest/download/ashkar.apk | قفل مطمئن پس از پس‌زمینه و خاموش‌شدن صفحه، پنجرهٔ اثر انگشت خودکار با نگهبان بازگشت، اسکن بدافزار/باج‌افزار محلی با بررس |
 | v2.0.18 | 2027-01-01 | https://github.com/signalmajazi/Ashkar/actions/runs/53160518966 | https://github.com/signalmajazi/Ashkar/releases/latest/download/ashkar.apk | v2.0.18: اسکنر قوی‌تر، حذف برنامه و APK، حریم خصوصی و تنظیمات بروز  |
 | v2.0.20 | 2027-01-01 | https://github.com/signalmajazi/Ashkar/actions/runs/53164766011 | https://github.com/signalmajazi/Ashkar/releases/latest/download/ashkar.apk | رفع دو خطای کامپایل صفحهٔ اصلی و پاک‌ساز  |
+| v2.0.21 | 2027-01-01 | https://github.com/signalmajazi/Ashkar/actions/runs/53170612561 | https://github.com/signalmajazi/Ashkar/releases/latest/download/ashkar.apk | رفع توقف پایشگر شبکه و بستن کامل برنامه‌ها با Shizuku  |
