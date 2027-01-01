@@ -38,6 +38,7 @@ class AshkarVpnService : VpnService() {
         var upstreamDns: String = "1.1.1.1"
 
         const val ACTION_STOP = "ir.ashkar.app.ACTION_STOP_VPN"
+        const val ACTION_RELOAD = "ir.ashkar.app.ACTION_RELOAD_VPN"
         private const val CHANNEL = "ashkar_vpn"
         private const val NOTIF_ID = 101
         private const val VPN_ADDR = "10.111.222.1"
@@ -51,6 +52,17 @@ class AshkarVpnService : VpnService() {
             } catch (_: Exception) {
             }
         }
+
+        /** تونل را با فهرست تازهٔ برنامه‌های اینترنت‌مسدود دوباره می‌سازد (اگر روشن باشد) */
+        fun reload(ctx: Context) {
+            if (!running) return
+            try {
+                ctx.startService(
+                    Intent(ctx, AshkarVpnService::class.java).setAction(ACTION_RELOAD)
+                )
+            } catch (_: Exception) {
+            }
+        }
     }
 
     private var tun: ParcelFileDescriptor? = null
@@ -59,10 +71,18 @@ class AshkarVpnService : VpnService() {
     private val writeLock = Any()
     private var packetId = 100
 
+    @Volatile
+    private var firewallMode = false
+
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_STOP) {
             stopSelf()
             return START_NOT_STICKY
+        }
+        if (intent?.action == ACTION_RELOAD) {
+            DnsLog.init(this)
+            restartTunnel()
+            return START_STICKY
         }
         DnsLog.init(this)
         try {
@@ -71,6 +91,18 @@ class AshkarVpnService : VpnService() {
         }
         if (!running) startTunnel()
         return START_STICKY
+    }
+
+    /** بستن تونل قبلی و ساخت دوباره با فهرست تازهٔ برنامه‌های مسدودشده */
+    private fun restartTunnel() {
+        val wasRunning = running
+        running = false
+        try {
+            tun?.close()
+        } catch (_: Exception) {
+        }
+        tun = null
+        if (wasRunning) startTunnel()
     }
 
     private fun startForegroundCompat() {
@@ -111,15 +143,37 @@ class AshkarVpnService : VpnService() {
 
     private fun startTunnel() {
         try {
+            val blocked = Prefs.blockedApps.filter { it != packageName }.take(30)
             val builder = Builder()
                 .addAddress(VPN_ADDR, 32)
                 .addDnsServer(DNS_ADDR)
-                .addRoute(DNS_ADDR, 32)
-                .setSession("آشکار — پایش DNS")
                 .setMtu(1500)
             try {
                 builder.addDisallowedApplication(packageName)
             } catch (_: Exception) {
+            }
+            firewallMode = blocked.isNotEmpty()
+            if (firewallMode) {
+                // فایروال برنامه‌به‌برنامه: فقط ترافیک برنامه‌های انتخاب‌شده وارد تونل می‌شود
+                // و همهٔ بسته‌هایشان دور ریخته می‌شود؛ پس عملاً اینترنت ندارند
+                // (این روش بدون روت روی همهٔ نسخه‌های اندروید کار می‌کند).
+                builder.setSession("آشکار — فایروال برنامه‌ها")
+                builder.addRoute("0.0.0.0", 0)
+                try {
+                    builder.addAddress("fd00:1:fd00:1:fd00:1:fd00:1", 128)
+                    builder.addRoute("::", 0)
+                } catch (_: Exception) {
+                }
+                for (pkg in blocked) {
+                    try {
+                        builder.addAllowedApplication(pkg)
+                    } catch (_: Exception) {
+                    }
+                }
+            } else {
+                // حالت عادی: تونل «فقط DNS» برای پایش و مسدودکردن دامنهٔ ردیاب‌ها
+                builder.setSession("آشکار — پایش DNS")
+                builder.addRoute(DNS_ADDR, 32)
             }
             val fd = builder.establish() ?: return
             tun = fd
@@ -161,6 +215,7 @@ class AshkarVpnService : VpnService() {
     private fun u8(b: ByteArray, i: Int): Int = b[i].toInt() and 0xFF
 
     private fun handle(pkt: ByteArray, output: FileOutputStream) {
+        if (firewallMode) return // بسته‌های برنامه‌های مسدودشده دور ریخته می‌شوند
         if (pkt.size < 28) return
         val version = (u8(pkt, 0) and 0xF0) shr 4
         if (version != 4) return
