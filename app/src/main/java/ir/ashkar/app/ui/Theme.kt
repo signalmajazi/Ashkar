@@ -23,7 +23,7 @@ import ir.ashkar.app.R
 
 /** حالت تم: system | light | dark (در Prefs ذخیره می‌شود) */
 object ThemeState {
-    var mode by mutableStateOf("dark")
+    var mode by mutableStateOf("light")
 }
 
 private var darkNow by mutableStateOf(true)
