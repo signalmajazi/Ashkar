@@ -47,3 +47,4 @@
 | v1.0.0 | 2026-12-31 | — | https://github.com/signalmajazi/Ashkar/releases/download/v1.0.0/app-debug.apk | نسخهٔ اولیه |
 | v2.0.11 | 2027-01-01 | https://github.com/signalmajazi/Ashkar/actions/runs/53106569335 | https://github.com/signalmajazi/Ashkar/releases/download/v2.0.11/ashkar-universal-v2.0.11.apk | رفع خطای نام‌گذاری APK در مرحلهٔ بررسی امضا  |
 | v2.0.12 | 2027-01-01 | https://github.com/signalmajazi/Ashkar/actions/runs/53108178038 | https://github.com/signalmajazi/Ashkar/releases/latest/download/ashkar.apk | لینک دانلود ثابت همیشه‌به‌روز: انتشار ashkar.apk در هر Release  |
+| v2.0.14 | 2027-01-01 | https://github.com/signalmajazi/Ashkar/actions/runs/53117398779 | https://github.com/signalmajazi/Ashkar/releases/latest/download/ashkar.apk | اصلاح واگذاری وضعیت زمان قفل در MainActivity  |
