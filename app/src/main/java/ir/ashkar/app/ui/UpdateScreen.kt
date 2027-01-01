@@ -28,7 +28,7 @@ import java.net.URL
 
 private const val REPO = "signalmajazi/Ashkar"
 private const val RELEASES_API = "https://api.github.com/repos/$REPO/releases/latest"
-private const val FALLBACK_URL = "https://github.com/$REPO/releases/latest/download/app-release.apk"
+private const val FALLBACK_URL = "https://github.com/$REPO/releases/latest/download/ashkar.apk"
 
 data class UpdateInfo(val tag: String, val url: String, val notes: String)
 

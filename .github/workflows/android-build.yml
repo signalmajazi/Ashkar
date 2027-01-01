@@ -69,11 +69,24 @@ jobs:
           out="ashkar-universal-v2.0.$BN.apk"
           if [ "$SRC" != "$out" ]; then cp "$SRC" "$out"; fi
           if [ "$SRC" != "app-release.apk" ]; then cp "$SRC" app-release.apk; fi
+          # نام ثابت برای لینک همیشه‌به‌روز: releases/latest/download/ashkar.apk
+          if [ "$SRC" != "ashkar.apk" ]; then cp "$SRC" ashkar.apk; fi
           ls -lh
           BT=$(ls -d "$ANDROID_HOME"/build-tools/* | tail -1)
-          "$BT/apksigner" verify --print-certs app-release.apk | head -5 || true
+          "$BT/apksigner" verify --print-certs ashkar.apk | head -5 || true
           echo "file=ashkar-universal-v2.0.$BN.apk" >> "$GITHUB_OUTPUT"
           echo "tag=v2.0.$BN" >> "$GITHUB_OUTPUT"
+          {
+            echo "### آشکار نسخهٔ v2.0.$BN ساخته شد"
+            echo ""
+            echo "**لینک دانلود ثابت (همیشه آخرین نسخه):**"
+            echo ""
+            echo "https://github.com/${{ github.repository }}/releases/latest/download/ashkar.apk"
+            echo ""
+            echo "**لینک همین نسخه:**"
+            echo ""
+            echo "https://github.com/${{ github.repository }}/releases/download/v2.0.$BN/ashkar.apk"
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - name: ذخیرهٔ لاگ بیلد
         if: always()
@@ -91,6 +104,7 @@ jobs:
           name: ashkar-universal-apk
           path: |
             app/build/outputs/apk/release/ashkar-universal-*.apk
+            app/build/outputs/apk/release/ashkar.apk
             app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
           retention-days: 30
@@ -103,6 +117,7 @@ jobs:
           name: آشکار ${{ steps.apk.outputs.tag }}
           files: |
             app/build/outputs/apk/release/ashkar-universal-v2.0.*.apk
+            app/build/outputs/apk/release/ashkar.apk
             app/build/outputs/apk/release/app-release.apk
           generate_release_notes: true
           draft: false
@@ -115,7 +130,7 @@ jobs:
           BN="${{ github.run_number }}"
           MSG=$(git log -1 --pretty=%s | tr '|' '/' | tr '\n' ' ' | cut -c1-120)
           RUN="https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}"
-          DL="https://github.com/${{ github.repository }}/releases/download/v2.0.$BN/ashkar-universal-v2.0.$BN.apk"
+          DL="https://github.com/${{ github.repository }}/releases/latest/download/ashkar.apk"
           echo "| v2.0.$BN | $(date -u +%Y-%m-%d) | $RUN | $DL | $MSG |" >> docs/BUILD_MAP.md
           git config user.name "ashkar-bot"
           git config user.email "actions@users.noreply.github.com"
