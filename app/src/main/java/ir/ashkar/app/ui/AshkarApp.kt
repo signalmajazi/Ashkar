@@ -52,6 +52,7 @@ import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Android
+import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.AdminPanelSettings
 import androidx.compose.material.icons.rounded.VerifiedUser
@@ -71,6 +72,7 @@ enum class Tab(val label: String, val icon: ImageVector) {
 enum class MoreSub(val title: String, val icon: ImageVector) {
     None("", Icons.Rounded.MoreHoriz),
     Cleaner("پاک‌ساز حافظه", Icons.Rounded.CleaningServices),
+    Ram("افزایش سرعت رم", Icons.Rounded.Bolt),
     Control("کنترل برنامه‌ها", Icons.Rounded.AdminPanelSettings),
     Permissions("راهنمای مجوزها", Icons.Rounded.VerifiedUser),
     Update("به‌روزرسانی برنامه", Icons.Rounded.SystemUpdate),
@@ -109,6 +111,9 @@ class AppState(val ctx: Context) {
     var threatScanning by mutableStateOf(false)
     var threatProgress by mutableStateOf(0)
     var threatStage by mutableStateOf("")
+    var threatScanList by mutableStateOf(listOf<String>())
+    var threatScanIndex by mutableStateOf(0)
+    var threatScanTotal by mutableStateOf(0)
 
     var selected by mutableStateOf<AppEntry?>(null)
     var permFocus by mutableStateOf<String?>(null)
@@ -245,9 +250,23 @@ class AppState(val ctx: Context) {
             threatProgress = 35
             threatStage = "بررسی ترکیب‌های خطرناک مجوزها و دسترسی‌های ویژه…"
             delay(120)
-            threatProgress = 55
-            threatStage = "بررسی محتوای فایل برنامه‌های مشکوک (سطحی)…"
-            val rep = withContext(Dispatchers.IO) { ThreatScanner.scan(ctx, cur) }
+            threatProgress = 35
+            threatScanList = emptyList()
+            threatScanIndex = 0
+            threatScanTotal = cur.apps.size
+            threatStage = "در حال اسکن برنامه‌ها…"
+            val main = android.os.Handler(android.os.Looper.getMainLooper())
+            val rep = withContext(Dispatchers.IO) {
+                ThreatScanner.scan(ctx, cur) { label, i, total ->
+                    main.post {
+                        threatScanList = threatScanList + label
+                        threatScanIndex = i
+                        threatScanTotal = total
+                        threatProgress = 35 + (i * 55) / total.coerceAtLeast(1)
+                        threatStage = "در حال اسکن $label"
+                    }
+                }
+            }
             threatProgress = 92
             threatStage = "مرتب‌سازی یافته‌ها و ساخت گزارش…"
             delay(120)
@@ -307,27 +326,37 @@ class AppState(val ctx: Context) {
     /** مجموع کش دیده‌شدهٔ همهٔ برنامه‌ها */
     val totalCache: Long get() = storage.sumOf { it.cacheBytes }
 
-    val riskyCount: Int get() = scan?.apps?.count { it.isRisky } ?: 0
-    val suspiciousCount: Int get() = scan?.apps?.count { it.isSuspicious } ?: 0
-    val hiddenCount: Int get() = scan?.apps?.count { !it.system && !it.hasLauncher } ?: 0
-
-    val score: Int get() = computeScore(scan, integrity, threat)
-
-    val scoreLabel: String
-        get() = when {
-            score >= 85 -> "خیلی خوب"
-            score >= 70 -> "قابل قبول"
-            score >= 50 -> "نیاز به توجه"
+    // محاسبه‌های سنگین با derivedStateOf کش می‌شوند و فقط با تغییر اسکن/سلامت/تهدید تازه می‌شوند
+    private val scoreCache = derivedStateOf { computeScore(scan, integrity, threat) }
+    private val riskyCache = derivedStateOf { scan?.apps?.count { it.isRisky } ?: 0 }
+    private val suspiciousCache = derivedStateOf { scan?.apps?.count { it.isSuspicious } ?: 0 }
+    private val hiddenCache = derivedStateOf { scan?.apps?.count { !it.system && !it.hasLauncher } ?: 0 }
+    private val labelCache = derivedStateOf {
+        when {
+            scoreCache.value >= 85 -> "خیلی خوب"
+            scoreCache.value >= 70 -> "قابل قبول"
+            scoreCache.value >= 50 -> "نیاز به توجه"
             else -> "خطرناک"
         }
-
-    val scoreTone: Color
-        get() = when {
-            score >= 85 -> NG.Ok
-            score >= 70 -> NG.Cyan
-            score >= 50 -> NG.Amber
+    }
+    private val toneCache = derivedStateOf {
+        when {
+            scoreCache.value >= 85 -> NG.Ok
+            scoreCache.value >= 70 -> NG.Cyan
+            scoreCache.value >= 50 -> NG.Amber
             else -> NG.Danger
         }
+    }
+
+    val riskyCount: Int get() = riskyCache.value
+    val suspiciousCount: Int get() = suspiciousCache.value
+    val hiddenCount: Int get() = hiddenCache.value
+
+    val score: Int get() = scoreCache.value
+
+    val scoreLabel: String get() = labelCache.value
+
+    val scoreTone: Color get() = toneCache.value
 }
 
 fun computeScore(scan: ScanResult?, integrity: List<IntegrityItem>, threat: ThreatReport? = null): Int {
@@ -452,29 +481,13 @@ fun AshkarApp(state: AppState, scope: CoroutineScope) {
     Box(Modifier.fillMaxSize()) {
         AuroraBackdrop()
         Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
-            // نوشتهٔ آغازین بالای همهٔ صفحه‌ها
-            Row(
-                Modifier.fillMaxWidth().padding(top = 6.dp),
-                horizontalArrangement = Arrangement.Center
-            ) {
-                Text(
-                    "بروزرسانی دی ۱۴۰۵",
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = NG.Teal,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(50))
-                        .background(NG.Teal.copy(alpha = 0.12f))
-                        .border(1.dp, NG.Teal.copy(alpha = 0.35f), RoundedCornerShape(50))
-                        .padding(horizontal = 12.dp, vertical = 3.dp)
-                )
-            }
             Box(Modifier.weight(1f)) {
                 val app = state.selected
                 val sub = state.sub
                 when {
                     app != null -> AppDetailScreen(state, app, scope)
                     sub == MoreSub.Cleaner -> CleanerScreen(state, scope)
+                    sub == MoreSub.Ram -> RamScreen(state, scope)
                     sub == MoreSub.Control -> ControlScreen(state, scope) { toggleVpn() }
                     sub == MoreSub.Permissions -> PermissionGuideScreen(state, onToggleVpn = { toggleVpn() })
                     sub == MoreSub.Update -> UpdateScreen(state, scope)

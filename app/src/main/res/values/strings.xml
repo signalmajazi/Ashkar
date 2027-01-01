@@ -7,4 +7,6 @@
     <string name="vpn_notification_text">دامنه‌های درخواستی برنامه‌ها بررسی می‌شوند</string>
     <string name="device_admin_label">مدیر دستگاه آشکار</string>
     <string name="device_admin_desc">برای لغو یا دادن مجوز برنامه‌ها، تعلیق و مخفی‌سازی آن‌ها</string>
+    <string name="widget_label">ابزارک آشکار</string>
+    <string name="widget_desc">خالی‌کردن کش و رم گوشی با یک لمس</string>
 </resources>

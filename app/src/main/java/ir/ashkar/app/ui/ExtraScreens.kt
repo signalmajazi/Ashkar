@@ -31,48 +31,76 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
 
-/** صفحهٔ حریم خصوصی: شفاف‌سازی اینکه چه چیزی کجا ذخیره می‌شود و چه چیزی بیرون نمی‌رود */
+/** صفحهٔ حریم خصوصی: شفاف‌سازی اینکه برنامه چه می‌کند، چه چیزی ذخیره می‌شود و چه چیزی بیرون نمی‌رود */
 @Composable
 fun PrivacyScreen(state: AppState) {
     val ctx = LocalContext.current
+    val dnsCount = remember { DnsLog.load().size }
+    val snapCount = remember { SnapshotStore.load().size }
     LazyColumn(
         Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp)
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp)
     ) {
         item {
             AshkarHeader(
                 title = "حریم خصوصی",
-                subtitle = "داده‌هایت کجا هستند و کجا نمی‌روند",
+                subtitle = "برنامه چه می‌کند و داده‌هایت کجا هستند",
                 onBack = { state.sub = MoreSub.None }
+            )
+            Text(
+                "این صفحه در دی ۱۴۰۵ به‌روز شده است",
+                fontSize = 11.5.sp,
+                color = NG.Muted,
+                modifier = Modifier.padding(top = 2.dp, bottom = 10.dp)
             )
         }
 
         item {
-            NgCard(title = "خلاصه", icon = Icons.Rounded.Lock) {
+            NgCard(title = "آشکار چه کاری انجام می‌دهد", icon = Icons.Rounded.Security) {
                 Text(
-                    "آشکار همهٔ بررسی‌ها را روی خود گوشی انجام می‌دهد. هیچ حسابی لازم نیست، تبلیغات و ابزار ردیابی ندارد و گزارش‌ها به سرور فرستاده نمی‌شوند.",
+                    "آشکار یک ابزار مدیریت و امنیت گوشی است که همهٔ کارهایش را روی خود دستگاه انجام می‌دهد و برای کار کردن به اینترنت یا حساب کاربری نیاز ندارد. کارهای اصلی آن:",
                     fontSize = 12.5.sp, color = NG.Text
                 )
                 Spacer(Modifier.height(8.dp))
-                LabelValue("ارسال داده به بیرون", "فقط هنگام بررسی به‌روزرسانی، اگر خودت بزنی")
-                LabelValue("حساب کاربری", "ندارد")
-                LabelValue("تبلیغات و ردیاب", "ندارد")
-                LabelValue("فروش یا اشتراک داده", "هرگز")
+                LabelValue("بررسی امنیتی", "اسکن برنامه‌های نصب‌شده و فایل‌های APK برای پیدا کردن برنامه‌های مشکوک")
+                LabelValue("مدیریت حافظه", "نمایش حجم فایل‌های موقت، فایل‌های قدیمی، بسته‌های APK و باقی‌مانده‌ها")
+                LabelValue("افزایش سرعت", "آزادکردن رم با بستن برنامه‌های درحال اجرا در پس‌زمینه")
+                LabelValue("کنترل اینترنت", "قطع اینترنت برنامه‌های انتخابی و مسدودکردن دامنه‌های تبلیغاتی و ردیاب با VPN محلی")
+                LabelValue("کنترل برنامه‌ها", "مدیریت مجوزها، اعلان‌ها، تعلیق و حذف برنامه‌های نصب‌شده")
+                LabelValue("گزارش مصرف", "نمایش مصرف باتری، اینترنت و فضای ذخیره‌سازی برنامه‌ها")
             }
         }
 
         item {
-            NgCard(title = "چه چیزی روی گوشی ذخیره می‌شود", icon = Icons.Rounded.Storage) {
+            NgCard(title = "داده‌هایت کجا ذخیره می‌شود", icon = Icons.Rounded.Storage) {
                 Text(
-                    "تنظیمات برنامه (تم، قفل، رمز هش‌شده)، فهرست برنامه‌هایی که اینترنتشان قطع شده، گزارش پرس‌وجوهای DNS و عکس‌های وضعیت مجوزها فقط در حافظهٔ خصوصی آشکار روی همین دستگاه می‌مانند.",
+                    "همهٔ اطلاعات در حافظهٔ خصوصی برنامه روی همین گوشی می‌ماند و هیچ بخشی از آن به سرور یا شخص دیگری فرستاده نمی‌شود. این اطلاعات فقط برای نمایش در خود آشکار استفاده می‌شود:",
                     fontSize = 12.sp, color = NG.Muted
                 )
                 Spacer(Modifier.height(8.dp))
-                val dnsCount = remember { DnsLog.load().size }
-                val snapCount = remember { SnapshotStore.load().size }
-                LabelValue("رمز عددی", "به‌صورت هش، نه متن خام")
-                LabelValue("گزارش DNS", "$dnsCount مورد")
-                LabelValue("عکس‌های وضعیت", "$snapCount مورد")
+                LabelValue("تنظیمات", "تم، زبان، قفل صفحه، رمز عبور به‌صورت هش‌شده")
+                LabelValue("فهرست برنامه‌های مسدود", "فقط نام بستهٔ برنامه‌هایی که خودت اینترنتشان را قطع کرده‌ای")
+                LabelValue("گزارش DNS", "$dnsCount مورد (فقط دامنه و زمان)")
+                LabelValue("عکس‌های وضعیت مجوزها", "$snapCount مورد")
+                LabelValue("تاریخچهٔ پاک‌سازی", "فقط حجم آزادشده و زمان")
+                LabelValue("میزبان‌های مسدودشده", "فهرست دامنه‌های تبلیغاتی و ردیاب")
+            }
+        }
+
+        item {
+            NgCard(title = "چه چیزی ذخیره یا ارسال نمی‌شود", icon = Icons.Rounded.VisibilityOff) {
+                Text(
+                    "برنامه هیچ‌وقت محتوای شخصی تو را نمی‌خواند، ذخیره نمی‌کند و نمی‌فرستد:",
+                    fontSize = 12.sp, color = NG.Muted
+                )
+                Spacer(Modifier.height(8.dp))
+                LabelValue("عکس‌ها و ویدیوها", "خوانده نمی‌شوند")
+                LabelValue("پیام‌ها و مخاطبان", "دسترسی ندارد")
+                LabelValue("محتوای ترافیک شبکه", "خوانده نمی‌شود")
+                LabelValue("موقعیت مکانی", "درخواست نمی‌شود")
+                LabelValue("شناسهٔ دستگاه یا حساب", "جمع‌آوری نمی‌شود")
+                LabelValue("ارسال گزارش به سرور", "هیچ‌وقت")
+                LabelValue("تبلیغات و ردیاب", "ندارد")
             }
         }
 
@@ -81,15 +109,21 @@ fun PrivacyScreen(state: AppState) {
                 Text(
                     "فهرست برنامه‌ها: برای بررسی بدافزار، کنترل مجوز و حذف برنامه.\n" +
                         "دسترسی به همهٔ فایل‌ها: فقط برای پیدا کردن و حذف فایل‌های APK و محاسبهٔ حجم حافظه.\n" +
-                        "سرویس VPN محلی: فقط برای قطع اینترنت برنامه‌های انتخابی و مسدودکردن دامنه‌های ردیاب؛ ترافیک خوانده یا ذخیره نمی‌شود.\n" +
-                        "آمار استفاده: فقط اگر خودت بدهی، برای نمایش مصرف باتری و اینترنت.",
+                        "سرویس VPN محلی: فقط برای قطع اینترنت برنامه‌های انتخابی و مسدودکردن دامنه‌های ردیاب؛ ترافیک ذخیره یا ارسال نمی‌شود.\n" +
+                        "آمار استفاده: فقط اگر خودت فعال کنی، برای نمایش مصرف باتری و اینترنت.\n" +
+                        "مدیر دستگاه: فقط اگر خودت فعال کنی، برای تعلیق و مخفی‌سازی برنامه‌ها.",
                     fontSize = 11.5.sp, color = NG.Muted
                 )
             }
         }
 
         item {
-            NgCard(title = "کنترل دست خودت", icon = Icons.Rounded.DeleteSweep) {
+            NgCard(title = "کنترل کامل دست خودت", icon = Icons.Rounded.DeleteSweep) {
+                Text(
+                    "هر زمان بخواهی می‌توانی داده‌هایی که ذخیره شده را پاک کنی یا برنامه را حذف کنی. با حذف برنامه همهٔ این داده‌ها هم از گوشی پاک می‌شوند.",
+                    fontSize = 12.sp, color = NG.Muted
+                )
+                Spacer(Modifier.height(8.dp))
                 GhostButton(
                     text = "پاک‌کردن گزارش DNS",
                     icon = Icons.Rounded.DeleteSweep,
@@ -125,15 +159,6 @@ fun PrivacyScreen(state: AppState) {
                     }
                 }
             }
-        }
-
-        item {
-            Text(
-                "ساخته شده با ❤️ توسط سیگنال مجازی",
-                fontSize = 12.sp,
-                color = NG.Muted,
-                modifier = Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 8.dp)
-            )
         }
     }
 }

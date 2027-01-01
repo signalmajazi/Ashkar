@@ -102,7 +102,9 @@ fun DashboardScreen(state: AppState, scope: CoroutineScope, onToggleVpn: () -> U
 
         item { HeroCard(state, scope) }
 
-        val hiddenApps = state.scan?.apps?.filter { it.hidden.isNotEmpty() } ?: emptyList()
+        val hiddenApps = remember(scan) {
+            scan?.apps?.filter { it.hidden.isNotEmpty() } ?: emptyList()
+        }
         if (state.scan != null) {
             item {
                 NgCard(title = "دسترسی پنهان (مسیر پشتی)", icon = Icons.Rounded.VisibilityOff) {
@@ -169,7 +171,7 @@ fun DashboardScreen(state: AppState, scope: CoroutineScope, onToggleVpn: () -> U
             }
         }
 
-        val risky = scan?.apps?.filter { it.isRisky }?.take(4).orEmpty()
+        val risky = remember(scan) { scan?.apps?.filter { it.isRisky }?.take(4).orEmpty() }
         if (risky.isNotEmpty()) {
             item { SectionTitle("بیشترین ریسک") }
             items(risky, key = { it.pkg }) { app ->
@@ -387,15 +389,19 @@ fun CacheCard(state: AppState, scope: CoroutineScope) {
 @Composable
 fun QuickTiles(state: AppState, scope: CoroutineScope, onToggleVpn: () -> Unit) {
     val ctx = androidx.compose.ui.platform.LocalContext.current
-    val tiles = listOf(
+    val toggleRef = rememberUpdatedState(onToggleVpn)
+    val vpnOn = state.vpnOn
+    val tiles = remember(vpnOn, scope, ctx) {
+        listOf(
         QuickTileData("اسکن سریع", "همهٔ برنامه‌ها", Icons.Rounded.Bolt, NG.Teal) { state.scanAll(scope) },
         QuickTileData("پاک‌سازی کش", "حافظه و کش", Icons.Rounded.CleaningServices, NG.Cyan) { state.sub = MoreSub.Cleaner },
+        QuickTileData("افزایش سرعت رم", "بستن برنامه‌های پس‌زمینه", Icons.Rounded.Memory, NG.Violet) { state.sub = MoreSub.Ram },
         QuickTileData(
-            if (state.vpnOn) "پایش روشن" else "پایش شبکه",
-            if (state.vpnOn) "برای خاموش‌کردن بزنید" else "ردیاب و فایروال",
+            if (vpnOn) "پایش روشن" else "پایش شبکه",
+            if (vpnOn) "برای خاموش‌کردن بزنید" else "ردیاب و فایروال",
             Icons.Rounded.VpnLock,
-            if (state.vpnOn) NG.Ok else NG.Blue
-        ) { onToggleVpn() },
+            if (vpnOn) NG.Ok else NG.Blue
+        ) { toggleRef.value() },
         QuickTileData("کنترل برنامه‌ها", "اینترنت و مجوز", Icons.Rounded.AdminPanelSettings, NG.Violet) { state.sub = MoreSub.Control },
         QuickTileData("مصرف باتری", "کدام برنامه", Icons.Rounded.BatteryChargingFull, NG.Ok) { state.sub = MoreSub.Battery },
         QuickTileData("مصرف اینترنت", "داده و وای‌فای", Icons.Rounded.DataUsage, NG.Blue) { state.sub = MoreSub.Internet },
@@ -415,7 +421,8 @@ fun QuickTiles(state: AppState, scope: CoroutineScope, onToggleVpn: () -> Unit) 
         QuickTileData("نمایش روی برنامه", "پنجرهٔ روی صفحه", Icons.Rounded.Layers, NG.Teal) {
             SpecialAccess.openSettings(ctx, "overlay")
         }
-    )
+        )
+    }
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         tiles.chunked(3).forEach { row ->
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {

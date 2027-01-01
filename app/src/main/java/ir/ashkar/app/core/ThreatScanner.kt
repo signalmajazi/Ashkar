@@ -53,7 +53,11 @@ object ThreatScanner {
     private const val CONTACTS = "android.permission.READ_CONTACTS"
     private const val INSTALL = "android.permission.REQUEST_INSTALL_PACKAGES"
 
-    fun scan(ctx: Context, res: ScanResult): ThreatReport {
+    fun scan(
+        ctx: Context,
+        res: ScanResult,
+        onProgress: ((label: String, index: Int, total: Int) -> Unit)? = null
+    ): ThreatReport {
         val out = mutableListOf<ThreatFinding>()
         val apps = res.apps
         val sets = res.sets
@@ -67,8 +71,14 @@ object ThreatScanner {
         val overlayApps = apps.filter { !it.system && "overlay" in it.special }
         val noIconApps = apps.filter { !it.system && !it.hasLauncher }
 
+        var scanIdx = 0
         for (a in apps) {
+            scanIdx++
             if (a.system) continue
+            try {
+                onProgress?.invoke(a.label, scanIdx, apps.size)
+            } catch (_: Exception) {
+            }
 
             val hasSms = SMS_READ in a.permissions || SMS_RECV in a.permissions || SMS_SEND in a.permissions
             val hasNet = INTERNET in a.permissions

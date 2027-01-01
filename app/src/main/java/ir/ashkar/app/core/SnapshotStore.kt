@@ -23,7 +23,17 @@ data class SnapApp(
 object SnapshotStore {
     private const val MAX_ITEMS = 12
 
+    // کش در حافظه: صفحهٔ اصلی هر بار ترکیب می‌شود و نباید JSON را از دیسک بخواند
+    private var cachedRaw: String? = null
+    private var cachedList: List<Snapshot> = emptyList()
+
     fun load(): List<Snapshot> {
+        val raw = try {
+            Prefs.snapshotsJson
+        } catch (_: Exception) {
+            ""
+        }
+        if (raw == cachedRaw) return cachedList
         val out = mutableListOf<Snapshot>()
         try {
             val arr = JSONArray(Prefs.snapshotsJson)
@@ -50,7 +60,10 @@ object SnapshotStore {
             }
         } catch (_: Exception) {
         }
-        return out.sortedByDescending { it.ts }
+        val sorted = out.sortedByDescending { it.ts }
+        cachedRaw = raw
+        cachedList = sorted
+        return sorted
     }
 
     private fun toStringSet(a: JSONArray?): Set<String> {
@@ -107,6 +120,8 @@ object SnapshotStore {
                 arr.put(o)
             }
             Prefs.snapshotsJson = arr.toString()
+            cachedRaw = null
+            cachedList = emptyList()
         } catch (_: Exception) {
         }
     }

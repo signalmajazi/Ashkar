@@ -6,6 +6,15 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.Canvas
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
@@ -13,10 +22,19 @@ import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ir.ashkar.app.core.ThreatFinding
@@ -44,22 +62,101 @@ fun ThreatScreen(state: AppState, scope: CoroutineScope) {
 
         if (state.threatScanning) {
             item {
-                NgCard(title = "در حال اسکن", icon = Icons.Rounded.Search, big = true) {
-                    Text(state.threatStage, fontSize = 12.5.sp, color = NG.Muted)
-                    Spacer(Modifier.height(10.dp))
-                    NgProgress(state.threatProgress, 9.dp)
-                    Spacer(Modifier.height(8.dp))
+                NgCard(big = true) {
+                    Box(
+                        Modifier.fillMaxWidth().height(226.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        ScanSweepRing(
+                            progress = state.threatProgress / 100f,
+                            modifier = Modifier.size(188.dp)
+                        )
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text(
+                                faNumT(state.threatProgress.toString()) + "٪",
+                                fontSize = 30.sp, fontWeight = FontWeight.Black, color = NG.Text
+                            )
+                            Spacer(Modifier.height(2.dp))
+                            Text("در حال اسکن", fontSize = 12.sp, color = NG.Muted)
+                            Spacer(Modifier.height(6.dp))
+                            Text(
+                                state.threatStage,
+                                fontSize = 10.5.sp, color = NG.Teal, maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier.widthIn(max = 132.dp)
+                            )
+                        }
+                    }
+                    Spacer(Modifier.height(6.dp))
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            "${state.threatProgress}٪",
-                            fontSize = 22.sp, fontWeight = FontWeight.Black, color = NG.Text
+                        StatusChip(
+                            text = "${faNumT(state.threatScanIndex.toString())} از ${faNumT(state.threatScanTotal.toString())} برنامه",
+                            tone = NG.Teal,
+                            icon = Icons.Rounded.Apps,
+                            compact = true
                         )
                         Spacer(Modifier.width(8.dp))
                         Text(
-                            "بررسی مجوزها، دسترسی‌های ویژه و محتوای فایل برنامه‌ها",
-                            fontSize = 11.sp, color = NG.Muted
+                            "بررسی مجوزها، دسترسی‌ها و فایل برنامه‌ها",
+                            fontSize = 10.5.sp, color = NG.Muted
                         )
                     }
+                    Spacer(Modifier.height(10.dp))
+                    val scanList = state.threatScanList
+                    Box(
+                        Modifier
+                            .fillMaxWidth()
+                            .height(196.dp)
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(NG.Surface2)
+                            .border(1.dp, NG.Line, RoundedCornerShape(16.dp))
+                    ) {
+                        if (scanList.isEmpty()) {
+                            Text(
+                                "آماده‌سازی…",
+                                fontSize = 12.sp, color = NG.Muted,
+                                modifier = Modifier.align(Alignment.Center)
+                            )
+                        } else {
+                            val lst = rememberLazyListState()
+                            LaunchedEffect(scanList.size) {
+                                if (scanList.isNotEmpty()) lst.animateScrollToItem(scanList.size - 1)
+                            }
+                            LazyColumn(
+                                state = lst,
+                                modifier = Modifier.fillMaxSize(),
+                                contentPadding = PaddingValues(8.dp)
+                            ) {
+                                itemsIndexed(scanList) { idx, name ->
+                                    Row(
+                                        Modifier.fillMaxWidth().padding(vertical = 3.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Icon(
+                                            Icons.Rounded.CheckCircle, contentDescription = null,
+                                            tint = NG.Ok, modifier = Modifier.size(15.dp)
+                                        )
+                                        Spacer(Modifier.width(8.dp))
+                                        Text(
+                                            name, fontSize = 12.sp, color = NG.Text,
+                                            maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                        Text(
+                                            faNumT((idx + 1).toString()),
+                                            fontSize = 10.sp, color = NG.Faint
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        "همهٔ برنامه‌های نصب‌شده یکی‌یکی بررسی می‌شوند؛ نتیجه پس از پایان نمایش داده می‌شود.",
+                        fontSize = 10.5.sp, color = NG.Faint
+                    )
                 }
             }
         }
@@ -225,6 +322,70 @@ private fun FindingCard(f: ThreatFinding, onClick: () -> Unit) {
             )
             Spacer(Modifier.width(6.dp))
             Text(f.advice, fontSize = 11.sp, color = NG.Teal)
+        }
+    }
+}
+
+private fun faNumT(s: String): String =
+    s.map { if (it in '0'..'9') (it.code + 0x660 - '0'.code).toChar() else it }.joinToString("")
+
+@Composable
+private fun ScanSweepRing(progress: Float, modifier: Modifier = Modifier) {
+    val infinite = rememberInfiniteTransition(label = "scan")
+    val angle by infinite.animateFloat(
+        initialValue = 0f,
+        targetValue = 360f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(950, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "angle"
+    )
+    val line = NG.Line
+    val teal = NG.Teal
+    val cyan = NG.Cyan
+    Canvas(modifier) {
+        val stroke = 13.dp.toPx()
+        val inset = stroke / 2
+        val arcSize = androidx.compose.ui.geometry.Size(size.width - stroke, size.height - stroke)
+        val topLeft = androidx.compose.ui.geometry.Offset(inset, inset)
+        drawArc(
+            color = line,
+            startAngle = 0f,
+            sweepAngle = 360f,
+            useCenter = false,
+            topLeft = topLeft,
+            size = arcSize,
+            style = Stroke(width = stroke, cap = StrokeCap.Round)
+        )
+        drawArc(
+            color = teal.copy(alpha = 0.22f),
+            startAngle = -90f,
+            sweepAngle = (progress.coerceIn(0f, 1f) * 360f),
+            useCenter = false,
+            topLeft = topLeft,
+            size = arcSize,
+            style = Stroke(width = stroke, cap = StrokeCap.Round)
+        )
+        rotate(angle, pivot = center) {
+            drawArc(
+                brush = Brush.sweepGradient(
+                    colors = listOf(
+                        Color.Transparent,
+                        teal.copy(alpha = 0.15f),
+                        teal,
+                        cyan,
+                        Color.Transparent
+                    ),
+                    center = center
+                ),
+                startAngle = -90f,
+                sweepAngle = 130f,
+                useCenter = false,
+                topLeft = topLeft,
+                size = arcSize,
+                style = Stroke(width = stroke, cap = StrokeCap.Round)
+            )
         }
     }
 }
