@@ -168,3 +168,4 @@ object AppControl {
         setUninstallBlocked(ctx, ctx.packageName, blocked)
 
 
+}
