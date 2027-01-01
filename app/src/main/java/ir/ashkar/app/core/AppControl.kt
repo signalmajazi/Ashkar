@@ -105,7 +105,7 @@ object AppControl {
 
     fun isSuspended(ctx: Context, pkg: String): Boolean = try {
         if (Build.VERSION.SDK_INT < 28) false
-        else dpm(ctx)?.isPackageSuspended(pkg) ?: false
+        else dpm(ctx)?.isPackageSuspended(admin(ctx), pkg) ?: false
     } catch (_: Exception) {
         false
     }
