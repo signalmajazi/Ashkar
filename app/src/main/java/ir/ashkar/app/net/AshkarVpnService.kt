@@ -45,10 +45,14 @@ class AshkarVpnService : VpnService() {
         private const val DNS_ADDR = "10.111.222.2"
 
         fun stop(ctx: Context) {
+            running = false
             try {
-                ctx.startService(
-                    Intent(ctx, AshkarVpnService::class.java).setAction(ACTION_STOP)
-                )
+                Prefs.init(ctx)
+            } catch (_: Exception) {
+            }
+            Prefs.vpnWanted = false
+            try {
+                ctx.stopService(Intent(ctx, AshkarVpnService::class.java))
             } catch (_: Exception) {
             }
         }
@@ -67,7 +71,7 @@ class AshkarVpnService : VpnService() {
 
     private var tun: ParcelFileDescriptor? = null
     private var worker: Thread? = null
-    private val pool = Executors.newFixedThreadPool(4)
+    private var pool = Executors.newFixedThreadPool(4)
     private val writeLock = Any()
     private var packetId = 100
 
@@ -75,15 +79,33 @@ class AshkarVpnService : VpnService() {
     private var firewallMode = false
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        Prefs.init(this)
         if (intent?.action == ACTION_STOP) {
+            Prefs.vpnWanted = false
+            shutdown()
             stopSelf()
             return START_NOT_STICKY
         }
         if (intent?.action == ACTION_RELOAD) {
+            if (!Prefs.vpnWanted) {
+                shutdown()
+                stopSelf()
+                return START_NOT_STICKY
+            }
             DnsLog.init(this)
             restartTunnel()
             return START_STICKY
         }
+        // اگر گوشی سرویس را خودش دوباره راه انداخته ولی کاربر توقف زده بود، دوباره روشن نشود
+        if (intent == null && !Prefs.vpnWanted) {
+            running = false
+            try {
+                stopSelf()
+            } catch (_: Exception) {
+            }
+            return START_NOT_STICKY
+        }
+        Prefs.vpnWanted = true
         DnsLog.init(this)
         try {
             startForegroundCompat()
@@ -91,6 +113,34 @@ class AshkarVpnService : VpnService() {
         }
         if (!running) startTunnel()
         return START_STICKY
+    }
+
+    /** پاک‌سازی کامل تونل، اعلان و نخ‌ها هنگام توقف */
+    private fun shutdown() {
+        running = false
+        try {
+            tun?.close()
+        } catch (_: Exception) {
+        }
+        tun = null
+        try {
+            worker?.interrupt()
+        } catch (_: Exception) {
+        }
+        worker = null
+        try {
+            pool.shutdownNow()
+        } catch (_: Exception) {
+        }
+        try {
+            ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
+        } catch (_: Exception) {
+        }
+        try {
+            val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            nm.cancel(NOTIF_ID)
+        } catch (_: Exception) {
+        }
     }
 
     /** بستن تونل قبلی و ساخت دوباره با فهرست تازهٔ برنامه‌های مسدودشده */
@@ -118,9 +168,9 @@ class AshkarVpnService : VpnService() {
             this, 0, Intent(this, MainActivity::class.java),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
-        val stop = PendingIntent.getService(
+        val stop = PendingIntent.getBroadcast(
             this, 1,
-            Intent(this, AshkarVpnService::class.java).setAction(ACTION_STOP),
+            Intent(this, VpnActionReceiver::class.java).setAction(ACTION_STOP),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
         val builder = Notification.Builder(this, CHANNEL)
@@ -130,7 +180,7 @@ class AshkarVpnService : VpnService() {
             .setContentIntent(open)
             .setOngoing(true)
             .addAction(
-                Notification.Action.Builder(null, "توقف پایش", stop).build()
+                Notification.Action.Builder(null, "توقف", stop).build()
             )
         val notif = builder.build()
         val type = if (Build.VERSION.SDK_INT >= 34) {
@@ -142,6 +192,7 @@ class AshkarVpnService : VpnService() {
     }
 
     private fun startTunnel() {
+        if (pool.isShutdown) pool = Executors.newFixedThreadPool(4)
         try {
             val blocked = Prefs.blockedApps.filter { it != packageName }.take(30)
             val builder = Builder()
@@ -364,21 +415,14 @@ class AshkarVpnService : VpnService() {
     }
 
     override fun onRevoke() {
+        Prefs.vpnWanted = false
+        shutdown()
         stopSelf()
         super.onRevoke()
     }
 
     override fun onDestroy() {
-        running = false
-        try {
-            tun?.close()
-        } catch (_: Exception) {
-        }
-        tun = null
-        try {
-            pool.shutdownNow()
-        } catch (_: Exception) {
-        }
+        shutdown()
         super.onDestroy()
     }
 }

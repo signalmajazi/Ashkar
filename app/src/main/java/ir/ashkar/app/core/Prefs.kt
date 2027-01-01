@@ -41,4 +41,23 @@ object Prefs {
     var lastSeenUpdate: Int
         get() = sp.getInt("last_seen_update", 0)
         set(v) { sp.edit().putInt("last_seen_update", v).apply() }
+
+    /** آیا کاربر پایشگر شبکه را روشن خواسته است (جلوگیری از روشن‌شدن ناخواسته پس از پایان سرویس) */
+    var vpnWanted: Boolean
+        get() = sp.getBoolean("vpn_wanted", false)
+        set(v) { sp.edit().putBoolean("vpn_wanted", v).apply() }
+
+    /** قفل برنامه: قفل با اثر انگشت و/یا رمز عددی */
+    var lockEnabled: Boolean
+        get() = sp.getBoolean("lock_enabled", false)
+        set(v) { sp.edit().putBoolean("lock_enabled", v).apply() }
+
+    var lockBiometric: Boolean
+        get() = sp.getBoolean("lock_biometric", true)
+        set(v) { sp.edit().putBoolean("lock_biometric", v).apply() }
+
+    /** هش رمز عددی؛ خود رمز ذخیره نمی‌شود */
+    var lockPinHash: String
+        get() = sp.getString("lock_pin_hash", "") ?: ""
+        set(v) { sp.edit().putString("lock_pin_hash", v).apply() }
 }

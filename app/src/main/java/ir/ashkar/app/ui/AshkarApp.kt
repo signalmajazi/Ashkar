@@ -5,8 +5,11 @@ import android.content.Context
 import android.content.Intent
 import android.net.VpnService
 import android.os.Build
+import android.widget.Toast
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -23,6 +26,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -50,6 +54,8 @@ import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.AdminPanelSettings
 import androidx.compose.material.icons.rounded.VerifiedUser
 import androidx.compose.material.icons.rounded.SystemUpdate
+import androidx.compose.material.icons.rounded.BatteryChargingFull
+import androidx.compose.material.icons.rounded.DataUsage
 
 enum class Tab(val label: String, val icon: ImageVector) {
     Dash("خانه", Icons.Rounded.Home),
@@ -67,7 +73,9 @@ enum class MoreSub(val title: String, val icon: ImageVector) {
     Update("به‌روزرسانی برنامه", Icons.Rounded.SystemUpdate),
     History("تاریخچه و تغییرها", Icons.Rounded.History),
     Settings("تنظیمات", Icons.Rounded.Settings),
-    Integrity("سلامت دستگاه", Icons.Rounded.Lock)
+    Integrity("سلامت دستگاه", Icons.Rounded.Lock),
+    Battery("مصرف باتری", Icons.Rounded.BatteryChargingFull),
+    Internet("مصرف اینترنت", Icons.Rounded.DataUsage)
 }
 
 /** وضعیت مشترک رابط کاربری؛ همهٔ کارهای سنگین بیرون از رشتهٔ اصلی اجرا می‌شوند */
@@ -76,6 +84,10 @@ class AppState(val ctx: Context) {
     var sub by mutableStateOf(MoreSub.None)
 
     var scanning by mutableStateOf(false)
+    var scanPercent by mutableStateOf(0)
+    var scanStage by mutableStateOf("")
+    var resumeTick by mutableIntStateOf(0)
+    var locked by mutableStateOf(false)
     var scan by mutableStateOf<ScanResult?>(null)
     var integrity by mutableStateOf<List<IntegrityItem>>(emptyList())
     var changes by mutableStateOf<List<Change>>(emptyList())
@@ -112,40 +124,70 @@ class AppState(val ctx: Context) {
         askNotif?.invoke()
     }
 
-    private data class ScanBundle(
-        val res: ScanResult,
-        val integ: List<IntegrityItem>,
-        val usage: Boolean,
-        val changes: List<Change>,
-        val weekly: List<Change>
-    )
-
     fun scanAll(scope: CoroutineScope, record: Boolean = false) {
         if (scanning) return
         scanning = true
+        scanPercent = 3
+        scanStage = "آماده‌سازی اسکن…"
         scope.launch {
-            // همهٔ بخش‌های اسکن هم‌زمان و بیرون از رشتهٔ اصلی اجرا می‌شوند تا باز شدن برنامه روان بماند
-            val bundle = withContext(Dispatchers.IO) {
-                coroutineScope {
-                    val appDef = async { AppScanner.scan(ctx) }
-                    val integDef = async { DeviceIntegrity.scan(ctx) }
-                    val usageDef = async { SpecialAccess.hasUsageAccess(ctx) }
-                    val snapDef = async { SnapshotStore.load().isNotEmpty() }
-                    val res = appDef.await()
-                    val hadSnap = snapDef.await()
-                    val ch = if (record || !hadSnap) SnapshotStore.record(res) else emptyList()
-                    val wk = SnapshotStore.weeklyChanges()
-                    ScanBundle(res, integDef.await(), usageDef.await(), ch, wk)
-                }
-            }
-            scan = bundle.res
-            integrity = bundle.integ
-            hasUsage = bundle.usage
-            changes = bundle.changes
-            weekly = bundle.weekly
+            // اسکن مرحله‌به‌مرحله با نمایش پیشرفت ۰ تا ۱۰۰ در همهٔ بخش‌های گوشی
+            delay(120)
+            scanPercent = 12
+            scanStage = "خواندن فهرست برنامه‌های نصب‌شده…"
+            val res = withContext(Dispatchers.IO) { AppScanner.scan(ctx) }
+            scanPercent = 40
+            scanStage = "بررسی ${res.apps.size} برنامه و دسترسی‌های ویژه…"
+            delay(160)
+
+            val integDef = scope.async(Dispatchers.IO) { DeviceIntegrity.scan(ctx) }
+            val usageDef = scope.async(Dispatchers.IO) { SpecialAccess.hasUsageAccess(ctx) }
+            scanPercent = 58
+            scanStage = "بررسی سلامت دستگاه، روت و رمزنگاری…"
+            val integ = integDef.await()
+            scanPercent = 72
+            scanStage = "بررسی آمار استفاده و مجوزها…"
+            val usage = usageDef.await()
+            scanPercent = 82
+            scanStage = "مقایسه با وضعیت قبلی گوشی…"
+            val hadSnap = withContext(Dispatchers.IO) { SnapshotStore.load().isNotEmpty() }
+            val ch = if (record || !hadSnap) {
+                withContext(Dispatchers.IO) { SnapshotStore.record(res) }
+            } else emptyList()
+            val wk = withContext(Dispatchers.IO) { SnapshotStore.weeklyChanges() }
+            delay(140)
+            scanPercent = 94
+            scanStage = "نهایی‌سازی گزارش اسکن…"
+            scan = res
+            integrity = integ
+            hasUsage = usage
+            changes = ch
+            weekly = wk
             lastScan = System.currentTimeMillis()
+            scanPercent = 100
+            scanStage = "اسکن کامل شد ✓"
+            delay(650)
+            scanStage = ""
+            scanPercent = 0
             scanning = false
         }
+    }
+
+    /** بازبینی سریع دسترسی‌های ویژه هنگام برگشت به برنامه (تیک سبز فوری) */
+    fun refreshAccess(scope: CoroutineScope) {
+        val cur = scan
+        scope.launch {
+            val usage = withContext(Dispatchers.IO) { SpecialAccess.hasUsageAccess(ctx) }
+            hasUsage = usage
+            if (cur != null) {
+                val sets = withContext(Dispatchers.IO) { SpecialAccess.detect(ctx, cur.packages) }
+                scan = cur.copy(sets = sets)
+            }
+        }
+    }
+
+    /** ثبت یک اسکن سبک پس از تغییر مجوزها */
+    fun markResumed() {
+        resumeTick++
     }
 
     fun loadStorage(scope: CoroutineScope) {
@@ -303,6 +345,29 @@ fun AshkarApp(state: AppState, scope: CoroutineScope) {
         return
     }
 
+    // بازگشت: اول بستن صفحهٔ باز، بعد زیرصفحه، بعد برگشت به خانه؛ خروج فقط با دو بار پشت سر هم
+    var lastBack by remember { mutableLongStateOf(0L) }
+    BackHandler {
+        when {
+            state.selected != null -> state.selected = null
+            state.sub != MoreSub.None -> state.sub = MoreSub.None
+            state.tab != Tab.Dash -> state.tab = Tab.Dash
+            else -> {
+                val now = System.currentTimeMillis()
+                if (now - lastBack in 0..2000L) {
+                    lastBack = 0L
+                    try {
+                        (ctx as? Activity)?.finish()
+                    } catch (_: Exception) {
+                    }
+                } else {
+                    lastBack = now
+                    Toast.makeText(ctx.applicationContext, "برای خروج دوباره بزنید", Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
+    }
+
     Box(Modifier.fillMaxSize()) {
         AuroraBackdrop()
         Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
@@ -318,6 +383,8 @@ fun AshkarApp(state: AppState, scope: CoroutineScope) {
                     sub == MoreSub.History -> HistoryScreen(state, scope)
                     sub == MoreSub.Settings -> SettingsScreen(state, scope)
                     sub == MoreSub.Integrity -> IntegrityScreen(state, scope)
+                    sub == MoreSub.Battery -> BatteryScreen(state, scope)
+                    sub == MoreSub.Internet -> InternetUsageScreen(state, scope)
                     state.tab == Tab.Dash -> DashboardScreen(state, scope, onToggleVpn = { toggleVpn() })
                     state.tab == Tab.Apps -> AppsScreen(state, scope)
                     state.tab == Tab.Access -> AccessScreen(state, scope)
@@ -424,11 +491,15 @@ fun AshkarHeader(
                 Modifier
                     .size(44.dp)
                     .clip(RoundedCornerShape(14.dp))
-                    .background(Brush.linearGradient(NG.TealGradient))
-                    .border(1.dp, Color.White.copy(alpha = 0.35f), RoundedCornerShape(14.dp)),
+                    .background(Color.White)
+                    .border(1.dp, NG.Line, RoundedCornerShape(14.dp)),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(Icons.Rounded.Shield, contentDescription = null, tint = NG.OnAccent, modifier = Modifier.size(24.dp))
+                Image(
+                    painterResource(ir.ashkar.app.R.drawable.ic_brand),
+                    contentDescription = "نشان آشکار",
+                    modifier = Modifier.fillMaxSize().padding(3.dp)
+                )
             }
             Spacer(Modifier.width(11.dp))
         }

@@ -187,6 +187,7 @@ fun HeroCard(state: AppState, scope: CoroutineScope) {
     val tone = state.scoreTone
     val ready = state.scan != null
     val pct = if (ready) state.score.coerceIn(0, 100) else 0
+    val ringPct = if (state.scanning) state.scanPercent else pct
     Column(
         Modifier
             .fillMaxWidth()
@@ -203,20 +204,27 @@ fun HeroCard(state: AppState, scope: CoroutineScope) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(98.dp), contentAlignment = Alignment.Center) {
                 CircularProgressIndicator(
-                    progress = { pct / 100f },
+                    progress = { ringPct / 100f },
                     modifier = Modifier.fillMaxSize(),
-                    color = tone,
+                    color = if (state.scanning) NG.Teal else tone,
                     trackColor = NG.Line,
                     strokeWidth = 8.dp
                 )
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(
-                        if (ready) "$pct" else "—",
-                        fontSize = 30.sp,
+                        when {
+                            state.scanning -> "${state.scanPercent}٪"
+                            ready -> "$pct"
+                            else -> "—"
+                        },
+                        fontSize = if (state.scanning) 22.sp else 30.sp,
                         fontWeight = FontWeight.Black,
                         color = NG.Text
                     )
-                    Text("از ۱۰۰", fontSize = 9.5.sp, color = NG.Muted)
+                    Text(
+                        if (state.scanning) "در حال اسکن" else "از ۱۰۰",
+                        fontSize = 9.5.sp, color = NG.Muted
+                    )
                 }
             }
             Spacer(Modifier.width(16.dp))
@@ -228,11 +236,16 @@ fun HeroCard(state: AppState, scope: CoroutineScope) {
                 Spacer(Modifier.height(3.dp))
                 Text(
                     when {
+                        state.scanning -> state.scanStage.ifEmpty { "در حال اسکن همهٔ بخش‌های گوشی…" }
                         ready -> "${state.riskyCount} برنامهٔ پرخطر • ${state.suspiciousCount} مشکوک • ${state.scan?.apps?.size ?: 0} برنامه"
                         else -> "برای دیدن وضعیت گوشی یک اسکن سریع بزنید"
                     },
                     fontSize = 11.sp, color = NG.Muted, maxLines = 2, overflow = TextOverflow.Ellipsis
                 )
+                if (state.scanning) {
+                    Spacer(Modifier.height(6.dp))
+                    NgProgress(state.scanPercent, 6.dp)
+                }
                 Spacer(Modifier.height(8.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     StatusChip(

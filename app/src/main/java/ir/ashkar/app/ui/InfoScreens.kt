@@ -177,12 +177,106 @@ fun SettingsScreen(state: AppState, scope: CoroutineScope) {
         }
 
         item {
-            NgCard(title = "درباره", icon = Icons.Rounded.Info) {
+            LockSettingsCard(state)
+        }
+    }
+}
+
+@Composable
+private fun LockSettingsCard(state: AppState) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    var enabled by remember { mutableStateOf(Prefs.lockEnabled) }
+    var bio by remember { mutableStateOf(Prefs.lockBiometric) }
+    var hasPin by remember { mutableStateOf(Prefs.lockPinHash.isNotEmpty()) }
+    var showPin by remember { mutableStateOf(false) }
+    val bioOk = remember { biometricAvailable(ctx) }
+
+    NgCard(title = "قفل برنامه و اثر انگشت", icon = Icons.Rounded.Fingerprint, big = true) {
+        Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("قفل آشکار", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = NG.Text)
                 Text(
-                    "آشکار نسخهٔ ${ir.ashkar.app.BuildConfig.VERSION_NAME} — ابزار امنیت و حریم خصوصی گوشی.",
-                    fontSize = 12.sp, color = NG.Muted
+                    "پیش از ورود به برنامه، اثر انگشت یا رمز عددی خواسته می‌شود.",
+                    fontSize = 11.sp, color = NG.Muted
                 )
             }
+            Spacer(Modifier.width(10.dp))
+            GlassSwitch(enabled) { v ->
+                if (v && !hasPin && !bioOk) {
+                    state.message = "اول رمز عددی را تعیین کنید"
+                } else {
+                    enabled = v
+                    Prefs.lockEnabled = v
+                    if (v) {
+                        Prefs.lockBiometric = bio && bioOk
+                        state.locked = !hasPin || !bioOk
+                        state.message = "قفل برنامه فعال شد"
+                    } else {
+                        state.message = "قفل برنامه خاموش شد"
+                    }
+                }
+            }
+        }
+
+        if (enabled) {
+            Spacer(Modifier.height(10.dp))
+            Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("باز کردن با اثر انگشت", fontSize = 12.5.sp, fontWeight = FontWeight.Bold, color = NG.Text)
+                    Text(
+                        if (bioOk) "اثر انگشت روی این گوشی آماده است."
+                        else "این گوشی اثر انگشت ثبت‌شده ندارد؛ از رمز عددی استفاده می‌شود.",
+                        fontSize = 10.5.sp, color = if (bioOk) NG.Muted else NG.Amber
+                    )
+                }
+                Spacer(Modifier.width(10.dp))
+                GlassSwitch(bio && bioOk) { v ->
+                    if (bioOk) {
+                        bio = v
+                        Prefs.lockBiometric = v
+                        state.message = if (v) "باز کردن با اثر انگشت فعال شد" else "اثر انگشت خاموش شد"
+                    } else {
+                        state.message = "اثر انگشت روی این گوشی در دسترس نیست"
+                    }
+                }
+            }
+            Spacer(Modifier.height(10.dp))
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                GhostButton(
+                    text = if (hasPin) "تغییر رمز عددی" else "تعیین رمز عددی",
+                    icon = Icons.Rounded.Password,
+                    modifier = Modifier.weight(1f)
+                ) { showPin = true }
+                if (hasPin) {
+                    GhostButton(
+                        text = "قفل کن",
+                        icon = Icons.Rounded.Lock,
+                        modifier = Modifier.weight(1f)
+                    ) { state.locked = true }
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+            StatusChip(
+                text = if (hasPin) "رمز عددی ۴ رقمی ثبت شده" else "رمز عددی ثبت نشده",
+                tone = if (hasPin) NG.Ok else NG.Amber,
+                icon = if (hasPin) Icons.Rounded.CheckCircle else Icons.Rounded.Info,
+                compact = true
+            )
+        }
+    }
+
+    if (showPin) {
+        PinSetupDialog(
+            title = if (hasPin) "تغییر رمز عددی" else "تعیین رمز عددی",
+            onDismiss = { showPin = false }
+        ) { pin ->
+            Prefs.lockPinHash = hashPin(pin)
+            hasPin = true
+            showPin = false
+            state.message = "رمز عددی ذخیره شد"
         }
     }
 }

@@ -1,5 +1,7 @@
 package ir.ashkar.app.ui
 
+import android.os.Build
+import ir.ashkar.app.BuildConfig
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -37,7 +39,9 @@ fun MoreScreen(state: AppState) {
         item {
             val entries = listOf(
                 Triple(MoreSub.Control, "کنترل برنامه‌ها", "قطع اینترنت، تعلیق، مخفی‌سازی و کنترل مجوز برنامه‌ها"),
-                Triple(MoreSub.Cleaner, "پاک‌سازی حافظه", "نمای حافظه و پاک‌کردن کش مجاز"),
+                Triple(MoreSub.Cleaner, "پاک‌ساز حافظه", "نمای حافظه و پاک‌کردن فقط کش برنامه‌ها"),
+                Triple(MoreSub.Battery, "مصرف باتری", "کدام برنامه بیشتر باتری گوشی را مصرف می‌کند"),
+                Triple(MoreSub.Internet, "مصرف اینترنت", "مصرف وای‌فای و دادهٔ همراه هر برنامه"),
                 Triple(MoreSub.History, "تاریخچه و تغییرها", "چه برنامه‌ای چه دسترسی‌ای را تازه گرفت"),
                 Triple(MoreSub.Permissions, "راهنمای مجوزها", "هر مجوز برای چه کاری است و چطور فعال شود"),
                 Triple(MoreSub.Update, "به‌روزرسانی برنامه", "گرفتن نسخهٔ جدید و نصب روی نسخهٔ قبلی"),
@@ -73,6 +77,16 @@ fun MoreScreen(state: AppState) {
                     fontSize = 12.sp, color = NG.Muted
                 )
                 Spacer(Modifier.height(10.dp))
+                LabelValue("نسخهٔ برنامه", "v${BuildConfig.VERSION_NAME}")
+                Spacer(Modifier.height(4.dp))
+                LabelValue("کد نسخه", BuildConfig.VERSION_CODE.toString())
+                Spacer(Modifier.height(4.dp))
+                LabelValue("اندرویدِ برنامه", "نسخهٔ ۸.۰ تا ۱۵ (SDK 26–35)")
+                Spacer(Modifier.height(4.dp))
+                LabelValue("اندرویدِ گوشی", "${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})")
+                Spacer(Modifier.height(4.dp))
+                LabelValue("مدل گوشی", "${Build.MANUFACTURER} ${Build.MODEL}")
+                Spacer(Modifier.height(4.dp))
                 LabelValue("روی دستگاه", "بدون ابر، بدون حساب کاربری")
                 Spacer(Modifier.height(6.dp))
                 LabelValue("محدودیت واقعی", "بدون روت، مجوز برنامه‌ها خودکار لغو نمی‌شود")

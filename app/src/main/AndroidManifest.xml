@@ -22,6 +22,8 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.USE_BIOMETRIC" />
+    <uses-permission android:name="android.permission.USE_FINGERPRINT" />
     <uses-permission
         android:name="android.permission.READ_EXTERNAL_STORAGE"
         android:maxSdkVersion="28" />
@@ -68,6 +70,14 @@
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="Local DNS privacy monitor, tracker blocker and per-app internet firewall" />
         </service>
+
+        <receiver
+            android:name=".net.VpnActionReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="ir.ashkar.app.ACTION_STOP_VPN" />
+            </intent-filter>
+        </receiver>
 
         <receiver
             android:name=".core.AshkarDeviceAdminReceiver"

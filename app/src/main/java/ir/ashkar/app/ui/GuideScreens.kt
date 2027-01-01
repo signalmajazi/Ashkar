@@ -158,8 +158,8 @@ private fun PermCard(
 fun PermissionGuideScreen(state: AppState, onToggleVpn: () -> Unit) {
     val ctx = LocalContext.current
     var refresh by remember { mutableStateOf(0) }
-    val vpn = remember(state.vpnOn, refresh) { AshkarVpnService.running || state.vpnOn }
-    val needs = remember(state.vpnOn, refresh) { permNeeds(ctx, vpn) }
+    val vpn = remember(state.vpnOn, refresh, state.resumeTick) { AshkarVpnService.running || state.vpnOn }
+    val needs = remember(state.vpnOn, refresh, state.resumeTick) { permNeeds(ctx, vpn) }
 
     LazyColumn(
         Modifier.fillMaxSize(),
@@ -210,7 +210,7 @@ fun OnboardingScreen(state: AppState, onToggleVpn: () -> Unit, onDone: () -> Uni
     val ctx = LocalContext.current
     var refresh by remember { mutableStateOf(0) }
     var step by remember { mutableStateOf(0) }
-    val needs = remember(state.vpnOn, refresh) { permNeeds(ctx, state.vpnOn) }
+    val needs = remember(state.vpnOn, refresh, state.resumeTick) { permNeeds(ctx, state.vpnOn) }
 
     Box(
         Modifier

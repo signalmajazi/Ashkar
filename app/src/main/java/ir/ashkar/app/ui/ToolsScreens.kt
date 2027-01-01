@@ -3,7 +3,14 @@ package ir.ashkar.app.ui
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
@@ -29,10 +36,15 @@ fun CleanerScreen(state: AppState, scope: CoroutineScope) {
     val ctx = LocalContext.current
     val info = state.storageInfo
     var busy by remember { mutableStateOf(false) }
+    var listMode by remember { mutableStateOf("cache") }
 
     LaunchedEffect(Unit) {
         if (state.scan != null && state.storage.isEmpty()) state.loadStorage(scope)
     }
+
+    val cacheTotal = remember(state.storage) { state.storage.sumOf { it.cacheBytes } }
+    val dataTotal = remember(state.storage) { state.storage.sumOf { it.dataBytes } }
+    val codeTotal = remember(state.storage) { state.storage.sumOf { it.codeBytes } }
 
     LazyColumn(
         Modifier.fillMaxSize(),
@@ -41,7 +53,7 @@ fun CleanerScreen(state: AppState, scope: CoroutineScope) {
         item {
             AshkarHeader(
                 title = "پاک‌ساز حافظه",
-                subtitle = "نمای حافظه و پاک‌سازی مجاز",
+                subtitle = "نمای حافظه و پاک‌کردن فقط کش برنامه‌ها",
                 onBack = { state.sub = MoreSub.None }
             ) {
                 MiniButton("تازه‌سازی", Icons.Rounded.Refresh, NG.Teal) { state.loadStorage(scope) }
@@ -53,40 +65,84 @@ fun CleanerScreen(state: AppState, scope: CoroutineScope) {
                 if (info.total <= 0L) {
                     Text("اطلاعات حافظه در دسترس نیست", fontSize = 12.5.sp, color = NG.Muted)
                 } else {
-                    Row(verticalAlignment = Alignment.Bottom) {
-                        Text(
-                            "${info.usedPercent}٪",
-                            style = Mono.copy(fontSize = 27.sp, fontWeight = FontWeight.Bold),
-                            color = NG.Text
-                        )
-                        Spacer(Modifier.width(8.dp))
-                        Text(
-                            "از ${bytesText(info.total)} استفاده شده",
-                            fontSize = 11.5.sp, color = NG.Muted,
-                            modifier = Modifier.padding(bottom = 5.dp)
-                        )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.size(122.dp), contentAlignment = Alignment.Center) {
+                            CircularProgressIndicator(
+                                progress = { info.usedPercent / 100f },
+                                modifier = Modifier.fillMaxSize(),
+                                color = when {
+                                    info.usedPercent >= 90 -> NG.Danger
+                                    info.usedPercent >= 75 -> NG.Amber
+                                    else -> NG.Teal
+                                },
+                                trackColor = NG.Line,
+                                strokeWidth = 9.dp
+                            )
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                Text(
+                                    "${info.usedPercent}٪",
+                                    fontSize = 25.sp,
+                                    fontWeight = FontWeight.Black,
+                                    color = NG.Text
+                                )
+                                Text("پرشده", fontSize = 9.sp, color = NG.Muted)
+                            }
+                        }
+                        Spacer(Modifier.width(16.dp))
+                        Column(Modifier.weight(1f)) {
+                            LabelValue("کل حافظه", bytesText(info.total))
+                            LabelValue("استفاده‌شده", bytesText(info.used), NG.Amber)
+                            LabelValue("خالی", bytesText(info.free), NG.Ok)
+                        }
                     }
                     Spacer(Modifier.height(10.dp))
-                    NgProgress(info.usedPercent)
-                    Spacer(Modifier.height(10.dp))
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(18.dp)) {
-                        Text("خالی: ${bytesText(info.free)}", fontSize = 12.sp, color = NG.Ok)
-                        Text("پرشده: ${bytesText(info.used)}", fontSize = 12.sp, color = NG.Amber)
-                    }
+                    NgProgress(info.usedPercent, 7.dp)
                 }
             }
         }
 
         item {
-            NgCard(title = "پاک‌کردن کش آشکار", icon = Icons.Rounded.CleaningServices) {
+            Row(
+                Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                CleanerCat(
+                    title = "کش برنامه‌ها",
+                    value = bytesText(cacheTotal),
+                    note = "قابل پاک‌شدن",
+                    icon = Icons.Rounded.CleaningServices,
+                    tone = NG.Ok,
+                    modifier = Modifier.weight(1f)
+                )
+                CleanerCat(
+                    title = "دادهٔ برنامه‌ها",
+                    value = bytesText(dataTotal),
+                    note = "حفظ می‌شود",
+                    icon = Icons.Rounded.Folder,
+                    tone = NG.Cyan,
+                    modifier = Modifier.weight(1f)
+                )
+                CleanerCat(
+                    title = "خود برنامه‌ها",
+                    value = bytesText(codeTotal),
+                    note = "حذف نمی‌شود",
+                    icon = Icons.Rounded.Apps,
+                    tone = NG.Violet,
+                    modifier = Modifier.weight(1f)
+                )
+            }
+        }
+
+        item {
+            NgCard(title = "پاک‌کردن کش", icon = Icons.Rounded.AutoDelete) {
                 Text(
-                    "آشکار کش موقت خودش را می‌تواند مستقیم پاک کند. کش برنامه‌های دیگر بدون روت با یک لمس پاک نمی‌شود؛ برای آن‌ها به صفحهٔ تنظیمات برنامه می‌رویم.",
+                    "فقط فایل‌های کش موقت برنامه‌ها پاک می‌شوند. عکس‌ها و ویدیوهای گالری، پیام‌ها، داده‌های برنامه‌ها، فایل‌های دانلودی و خود برنامه‌ها دست‌نخورده می‌مانند.",
                     fontSize = 11.5.sp, color = NG.Muted
                 )
                 Spacer(Modifier.height(10.dp))
                 PrimaryButton(
                     text = if (busy) "در حال پاک‌کردن…" else "پاک‌کردن کش آشکار",
-                    icon = Icons.Rounded.AutoDelete,
+                    icon = Icons.Rounded.CleaningServices,
                     enabled = !busy,
                     modifier = Modifier.fillMaxWidth()
                 ) {
@@ -98,6 +154,11 @@ fun CleanerScreen(state: AppState, scope: CoroutineScope) {
                         state.loadStorage(scope)
                     }
                 }
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    "برای پاک‌کردن کش هر برنامهٔ دیگر، «تنظیمات برنامه» را در فهرست پایین باز کنید و در بخش حافظه «پاک‌کردن کش» را بزنید. اندروید بدون روت اجازهٔ پاک‌کردن مستقیم کش برنامه‌های دیگر را به هیچ برنامه‌ای نمی‌دهد.",
+                    fontSize = 10.5.sp, color = NG.Faint
+                )
                 if (state.lastFreed >= 0L) {
                     Spacer(Modifier.height(8.dp))
                     StatusChip(
@@ -127,9 +188,25 @@ fun CleanerScreen(state: AppState, scope: CoroutineScope) {
                 } else if (state.storage.isEmpty()) {
                     Text("داده‌ای برای نمایش نیست", fontSize = 12.sp, color = NG.Muted)
                 } else {
-                    val max = state.storage.first().total.coerceAtLeast(1L)
-                    state.storage.take(20).forEach { s ->
-                        Column(Modifier.fillMaxWidth().padding(bottom = 10.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        SelectChip("بیشترین کش", listMode == "cache") { listMode = "cache" }
+                        SelectChip("بیشترین حجم", listMode == "total") { listMode = "total" }
+                    }
+                    Spacer(Modifier.height(10.dp))
+                    val sorted = if (listMode == "cache") {
+                        state.storage.sortedByDescending { it.cacheBytes }
+                    } else state.storage
+                    val max = (if (listMode == "cache") sorted.firstOrNull()?.cacheBytes else sorted.firstOrNull()?.total)
+                        ?.coerceAtLeast(1L) ?: 1L
+                    sorted.take(20).forEach { s ->
+                        Column(
+                            Modifier
+                                .fillMaxWidth()
+                                .padding(bottom = 10.dp)
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(NG.Glass.copy(alpha = 0.5f))
+                                .padding(10.dp)
+                        ) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text(
                                     s.label, fontSize = 12.5.sp, fontWeight = FontWeight.Bold,
@@ -137,7 +214,10 @@ fun CleanerScreen(state: AppState, scope: CoroutineScope) {
                                     modifier = Modifier.weight(1f)
                                 )
                                 Spacer(Modifier.width(8.dp))
-                                Text(bytesText(s.total), fontSize = 11.5.sp, color = NG.Cyan)
+                                Text(
+                                    if (listMode == "cache") "کش ${bytesText(s.cacheBytes)}" else bytesText(s.total),
+                                    fontSize = 11.5.sp, color = if (listMode == "cache") NG.Ok else NG.Cyan
+                                )
                                 Spacer(Modifier.width(8.dp))
                                 MiniButton("تنظیمات", Icons.Rounded.OpenInNew, NG.Muted) {
                                     try {
@@ -152,7 +232,8 @@ fun CleanerScreen(state: AppState, scope: CoroutineScope) {
                                 }
                             }
                             Spacer(Modifier.height(5.dp))
-                            NgProgress(((s.total * 100) / max).toInt(), 6.dp)
+                            val value = if (listMode == "cache") s.cacheBytes else s.total
+                            NgProgress(((value * 100) / max).toInt().coerceIn(2, 100), 6.dp)
                             Spacer(Modifier.height(3.dp))
                             Text(
                                 "کد ${bytesText(s.codeBytes)} • داده ${bytesText(s.dataBytes)} • کش ${bytesText(s.cacheBytes)}",
@@ -169,6 +250,40 @@ fun CleanerScreen(state: AppState, scope: CoroutineScope) {
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun CleanerCat(
+    title: String,
+    value: String,
+    note: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    tone: androidx.compose.ui.graphics.Color,
+    modifier: Modifier = Modifier
+) {
+    val shape = RoundedCornerShape(16.dp)
+    Column(
+        modifier
+            .clip(shape)
+            .background(NG.Surface2.copy(alpha = 0.94f))
+            .border(1.dp, tone.copy(alpha = 0.3f), shape)
+            .padding(10.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Box(
+            Modifier
+                .size(34.dp)
+                .clip(RoundedCornerShape(11.dp))
+                .background(tone.copy(alpha = 0.15f)),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(icon, contentDescription = null, tint = tone, modifier = Modifier.size(18.dp))
+        }
+        Spacer(Modifier.height(6.dp))
+        Text(title, fontSize = 10.sp, color = NG.Muted, maxLines = 1)
+        Text(value, fontSize = 12.5.sp, fontWeight = FontWeight.Bold, color = NG.Text, maxLines = 1)
+        Text(note, fontSize = 8.5.sp, color = tone, maxLines = 1)
     }
 }
 
