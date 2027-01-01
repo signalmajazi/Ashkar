@@ -1,2 +1,2 @@
-# Ashkar - قوانین نگه‌داری ساده برای نسخهٔ انتشار
--keep class ir.ashkar.app.net.AshkarVpnService { *; }
+# قواعد پایه؛ در این نسخه مینیفای خاموش است تا رفتار نسخه‌ها پایدار بماند.
+-keep class ir.ashkar.app.** { *; }

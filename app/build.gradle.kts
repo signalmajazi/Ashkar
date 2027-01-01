@@ -4,6 +4,11 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
+// شمارهٔ بیلد از GitHub Actions می‌آید تا نسخهٔ هر بیلد با قبلی یکی نباشد
+val ashkarBuildNumber = (project.findProperty("ashkarBuildNumber") as String?)?.toIntOrNull() ?: 0
+val ashkarVersionCode = 2000 + ashkarBuildNumber
+val ashkarVersionName = "2.0.$ashkarBuildNumber"
+
 android {
     namespace = "ir.ashkar.app"
     compileSdk = 35
@@ -12,13 +17,30 @@ android {
         applicationId = "ir.ashkar.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = ashkarVersionCode
+        versionName = ashkarVersionName
+        resourceConfigurations += listOf("fa", "en")
+    }
+
+    signingConfigs {
+        create("release") {
+            // کلید امضای ثابت پروژه؛ همهٔ نسخه‌ها با همین کلید روی هم نصب می‌شوند
+            storeFile = rootProject.file("keystore/ashkar-release.p12")
+            storeType = "PKCS12"
+            storePassword = "ashkar2026"
+            keyAlias = "ashkar"
+            keyPassword = "ashkar2026"
+            enableV1Signing = true
+            enableV2Signing = true
+            enableV3Signing = true
+        }
     }
 
     buildTypes {
         release {
             isMinifyEnabled = false
+            isShrinkResources = false
+            signingConfig = signingConfigs.getByName("release")
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
@@ -37,6 +59,7 @@ android {
 
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 
     packaging {
@@ -44,11 +67,18 @@ android {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
         }
     }
+
+    // یک APK یونیورسال برای همهٔ معماری‌ها؛ هیچ split جداگانه‌ای ساخته نمی‌شود
+    splits {
+        abi { isEnable = false }
+        density { isEnable = false }
+    }
 }
 
 dependencies {
     implementation("androidx.core:core-ktx:1.13.1")
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.6")
+    implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.6")
     implementation("androidx.activity:activity-compose:1.9.2")
 
     implementation(platform("androidx.compose:compose-bom:2024.09.03"))
