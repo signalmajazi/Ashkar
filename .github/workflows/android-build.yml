@@ -64,13 +64,14 @@ jobs:
         run: |
           set -e
           BN="${{ github.run_number }}"
-          SRC=$(ls app/build/outputs/apk/release/*.apk | head -1)
-          out="app/build/outputs/apk/release/ashkar-universal-v2.0.$BN.apk"
-          cp "$SRC" "$out"
-          cp "$SRC" app/build/outputs/apk/release/app-release.apk
-          ls -lh app/build/outputs/apk/release/
+          cd app/build/outputs/apk/release
+          SRC=$(ls *.apk | head -1)
+          out="ashkar-universal-v2.0.$BN.apk"
+          if [ "$SRC" != "$out" ]; then cp "$SRC" "$out"; fi
+          if [ "$SRC" != "app-release.apk" ]; then cp "$SRC" app-release.apk; fi
+          ls -lh
           BT=$(ls -d "$ANDROID_HOME"/build-tools/* | tail -1)
-          "$BT/apksigner" verify --print-certs app/build/outputs/apk/release/app-release.apk | head -5 || true
+          "$BT/apksigner" verify --print-certs app-release.apk | head -5 || true
           echo "file=ashkar-universal-v2.0.$BN.apk" >> "$GITHUB_OUTPUT"
           echo "tag=v2.0.$BN" >> "$GITHUB_OUTPUT"
 
