@@ -83,34 +83,34 @@ private fun isNewer(tag: String): Boolean {
     return false
 }
 
+private fun openConn(url: String): HttpURLConnection =
+    (URL(url).openConnection() as HttpURLConnection).apply {
+        instanceFollowRedirects = true
+        connectTimeout = 15000
+        readTimeout = 30000
+        setRequestProperty("User-Agent", "Ashkar")
+    }
+
 /** دانلود APK به کش و نصب روی نسخهٔ قبلی با همان کلید امضا */
 private fun download(ctx: Context, url: String, onProgress: (Int) -> Unit): File? {
     var conn: HttpURLConnection? = null
     try {
-        conn = (URL(url).openConnection() as HttpURLConnection).apply {
-            instanceFollowRedirects = true
-            connectTimeout = 15000
-            readTimeout = 30000
-            setRequestProperty("User-Agent", "Ashkar")
-        }
+        var current: HttpURLConnection = openConn(url)
+        conn = current
         // دنبال‌کردن تغییر مسیرهای GitHub
         var hops = 0
-        while (conn.responseCode in 300..399 && hops < 5) {
-            val loc = conn.getHeaderField("Location") ?: break
-            conn.disconnect()
-            conn = (URL(loc).openConnection() as HttpURLConnection).apply {
-                instanceFollowRedirects = true
-                connectTimeout = 15000
-                readTimeout = 30000
-                setRequestProperty("User-Agent", "Ashkar")
-            }
+        while (current.responseCode in 300..399 && hops < 5) {
+            val loc = current.getHeaderField("Location") ?: break
+            current.disconnect()
+            current = openConn(loc)
             hops++
         }
-        if (conn.responseCode !in 200..299) return null
-        val total = conn.contentLengthLong
+        conn = current
+        if (current.responseCode !in 200..299) return null
+        val total = current.contentLengthLong
         val dir = File(ctx.cacheDir, "updates").apply { mkdirs() }
         val out = File(dir, "ashkar-update.apk")
-        conn.inputStream.use { input ->
+        current.inputStream.use { input ->
             out.outputStream().use { os ->
                 val buf = ByteArray(64 * 1024)
                 var done = 0L

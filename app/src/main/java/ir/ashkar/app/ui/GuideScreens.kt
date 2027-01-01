@@ -74,7 +74,7 @@ fun permNeeds(ctx: Context, vpnOn: Boolean): List<PermNeed> {
 /** باز کردن صفحهٔ تنظیمات مربوط به هر مجوز */
 fun openPermSettings(ctx: Context, key: String) {
     try {
-        val i: android.content.Intent = when (key) {
+        val i: android.content.Intent? = when (key) {
             "all_files" -> if (Build.VERSION.SDK_INT >= 30) {
                 android.content.Intent(
                     Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,

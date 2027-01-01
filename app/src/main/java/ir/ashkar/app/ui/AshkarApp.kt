@@ -47,6 +47,9 @@ import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.AdminPanelSettings
+import androidx.compose.material.icons.rounded.VerifiedUser
+import androidx.compose.material.icons.rounded.SystemUpdate
 
 enum class Tab(val label: String, val icon: ImageVector) {
     Dash("خانه", Icons.Rounded.Home),

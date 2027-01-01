@@ -70,11 +70,12 @@ object AppControl {
     /** دادن یا برداشتن مجوز یک برنامه؛ فقط مدیر دستگاه */
     fun setGrant(ctx: Context, pkg: String, perm: String, grant: Boolean): Boolean {
         if (!isDeviceOwner(ctx)) return false
+        val d = dpm(ctx) ?: return false
         return try {
-            val d = dpm(ctx) ?: return false
             val state = if (grant) DevicePolicyManager.PERMISSION_GRANT_STATE_GRANTED
             else DevicePolicyManager.PERMISSION_GRANT_STATE_DENIED
-            d.setPermissionGrantState(admin(ctx), pkg, perm, state)
+            val ok: Boolean = d.setPermissionGrantState(admin(ctx), pkg, perm, state)
+            ok
         } catch (_: Exception) {
             false
         }
@@ -83,11 +84,12 @@ object AppControl {
     /** برداشتن و دوباره دادن مجوز (بازنشانی وضعیت به «پرسیدن از کاربر») */
     fun resetGrant(ctx: Context, pkg: String, perm: String): Boolean {
         if (!isDeviceOwner(ctx)) return false
+        val d = dpm(ctx) ?: return false
         return try {
-            val d = dpm(ctx) ?: return false
-            d.setPermissionGrantState(
+            val ok: Boolean = d.setPermissionGrantState(
                 admin(ctx), pkg, perm, DevicePolicyManager.PERMISSION_GRANT_STATE_DEFAULT
             )
+            ok
         } catch (_: Exception) {
             false
         }
@@ -110,9 +112,10 @@ object AppControl {
 
     fun setSuspended(ctx: Context, pkg: String, suspended: Boolean): Boolean {
         if (Build.VERSION.SDK_INT < 28 || !isDeviceOwner(ctx)) return false
+        val d = dpm(ctx) ?: return false
         return try {
-            val d = dpm(ctx) ?: return false
-            d.setPackagesSuspended(admin(ctx), arrayOf(pkg), suspended)
+            val failed: Array<String>? = d.setPackagesSuspended(admin(ctx), arrayOf(pkg), suspended)
+            failed == null
         } catch (_: Exception) {
             false
         }
@@ -126,9 +129,10 @@ object AppControl {
 
     fun setHidden(ctx: Context, pkg: String, hidden: Boolean): Boolean {
         if (!isDeviceOwner(ctx)) return false
+        val d = dpm(ctx) ?: return false
         return try {
-            val d = dpm(ctx) ?: return false
-            d.setApplicationHidden(admin(ctx), pkg, hidden)
+            val ok: Boolean = d.setApplicationHidden(admin(ctx), pkg, hidden)
+            ok
         } catch (_: Exception) {
             false
         }
@@ -142,9 +146,10 @@ object AppControl {
 
     fun setUninstallBlocked(ctx: Context, pkg: String, blocked: Boolean): Boolean {
         if (!isDeviceOwner(ctx)) return false
+        val d = dpm(ctx) ?: return false
         return try {
-            val d = dpm(ctx) ?: return false
             d.setUninstallBlocked(admin(ctx), pkg, blocked)
+            true
         } catch (_: Exception) {
             false
         }
@@ -157,7 +162,7 @@ object AppControl {
         val s = Prefs.blockedApps.toMutableSet()
         if (blocked) s.add(pkg) else s.remove(pkg)
         // حداکثر ۳۰ برنامه برای ماندن در محدودیت‌های VPN اندروید
-        val trimmed = if (s.size > 30) s.takeLast(30).toSet() else s.toSet()
+        val trimmed: Set<String> = if (s.size > 30) s.toList().takeLast(30).toSet() else s.toSet()
         Prefs.blockedApps = trimmed
         return trimmed
     }

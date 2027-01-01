@@ -77,9 +77,10 @@ fun AppIcon(app: AppEntry, size: Int = 44) {
             .border(1.dp, NG.Line2, RoundedCornerShape(13.dp)),
         contentAlignment = Alignment.Center
     ) {
-        if (bmp != null) {
+        val image = bmp
+        if (image != null) {
             Image(
-                bmp, contentDescription = null,
+                image, contentDescription = null,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize().padding(6.dp)
             )
