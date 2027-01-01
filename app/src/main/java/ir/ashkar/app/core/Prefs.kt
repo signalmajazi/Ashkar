@@ -60,4 +60,19 @@ object Prefs {
     var lockPinHash: String
         get() = sp.getString("lock_pin_hash", "") ?: ""
         set(v) { sp.edit().putString("lock_pin_hash", v).apply() }
+
+    /** زمان قفل‌شدن پس از رفتن به پس‌زمینه: immediate | 1min | 5min | 15min */
+    var lockDelay: String
+        get() = sp.getString("lock_delay", "immediate") ?: "immediate"
+        set(v) { sp.edit().putString("lock_delay", v).apply() }
+
+    /** جلوگیری از عکس‌گرفتن و پیش‌نمایش در فهرست برنامه‌های اخیر (FLAG_SECURE) */
+    var lockSecure: Boolean
+        get() = sp.getBoolean("lock_secure", false)
+        set(v) { sp.edit().putBoolean("lock_secure", v).apply() }
+
+    /** قفل‌شدن با خاموش‌شدن صفحه یا رفتن به پس‌زمینهٔ کامل */
+    var lockOnScreenOff: Boolean
+        get() = sp.getBoolean("lock_on_screen_off", true)
+        set(v) { sp.edit().putBoolean("lock_on_screen_off", v).apply() }
 }

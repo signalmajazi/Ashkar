@@ -25,9 +25,13 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import android.content.Context
 import ir.ashkar.app.core.Change
+import ir.ashkar.app.core.PermLabels
 import ir.ashkar.app.core.SnapshotStore
+import ir.ashkar.app.core.SpecialAccess
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.delay
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -75,6 +79,7 @@ fun DashboardScreen(state: AppState, scope: CoroutineScope, onToggleVpn: () -> U
         }
 
         if (state.message != null) {
+            // پیام کوتاه داخل برنامه بعد از چند ثانیه خودکار بسته می‌شود (در AppState)
             item {
                 NgCard {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -96,6 +101,43 @@ fun DashboardScreen(state: AppState, scope: CoroutineScope, onToggleVpn: () -> U
         }
 
         item { HeroCard(state, scope) }
+
+        val hiddenApps = state.scan?.apps?.filter { it.hidden.isNotEmpty() } ?: emptyList()
+        if (state.scan != null) {
+            item {
+                NgCard(title = "دسترسی پنهان (مسیر پشتی)", icon = Icons.Rounded.VisibilityOff) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Dot(if (hiddenApps.isEmpty()) NG.Ok else NG.Danger)
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            if (hiddenApps.isEmpty())
+                                "هیچ برنامه‌ای مجوزِ ظاهراً بسته را از در پشتی استفاده نمی‌کند"
+                            else "${hiddenApps.size} برنامه مجوز ظاهراً بسته دارند ولی از در پشتی باز است",
+                            fontSize = 12.sp, fontWeight = FontWeight.Bold, color = NG.Text
+                        )
+                    }
+                    if (hiddenApps.isNotEmpty()) {
+                        Spacer(Modifier.height(8.dp))
+                        hiddenApps.take(4).forEach { a ->
+                            Text(
+                                "• ${a.label} — ${a.hidden.joinToString("، ") { PermLabels.label(it) }}",
+                                fontSize = 11.sp, color = NG.Muted,
+                                maxLines = 2, overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        Spacer(Modifier.height(8.dp))
+                        GhostButton(
+                            text = "دیدن همه در فهرست برنامه‌ها",
+                            icon = Icons.Rounded.VisibilityOff,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            state.appFilter = "backdoor"
+                            state.tab = Tab.Apps
+                        }
+                    }
+                }
+            }
+        }
 
         item { CacheCard(state, scope) }
 
@@ -344,6 +386,7 @@ fun CacheCard(state: AppState, scope: CoroutineScope) {
 /** دسترسی سریع: کاشی‌های گرد به سبک میان‌برهای گوشی */
 @Composable
 fun QuickTiles(state: AppState, scope: CoroutineScope, onToggleVpn: () -> Unit) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
     val tiles = listOf(
         QuickTileData("اسکن سریع", "همهٔ برنامه‌ها", Icons.Rounded.Bolt, NG.Teal) { state.scanAll(scope) },
         QuickTileData("پاک‌سازی کش", "حافظه و کش", Icons.Rounded.CleaningServices, NG.Cyan) { state.sub = MoreSub.Cleaner },
@@ -354,8 +397,24 @@ fun QuickTiles(state: AppState, scope: CoroutineScope, onToggleVpn: () -> Unit) 
             if (state.vpnOn) NG.Ok else NG.Blue
         ) { onToggleVpn() },
         QuickTileData("کنترل برنامه‌ها", "اینترنت و مجوز", Icons.Rounded.AdminPanelSettings, NG.Violet) { state.sub = MoreSub.Control },
-        QuickTileData("راهنمای مجوزها", "چه چیزی لازم است", Icons.Rounded.FactCheck, NG.Amber) { state.sub = MoreSub.Permissions },
-        QuickTileData("به‌روزرسانی", "نسخهٔ جدید", Icons.Rounded.SystemUpdate, NG.Blue) { state.sub = MoreSub.Update }
+        QuickTileData("مصرف باتری", "کدام برنامه", Icons.Rounded.BatteryChargingFull, NG.Ok) { state.sub = MoreSub.Battery },
+        QuickTileData("مصرف اینترنت", "داده و وای‌فای", Icons.Rounded.DataUsage, NG.Blue) { state.sub = MoreSub.Internet },
+        QuickTileData("بستن مجوزها", "فهرست خود برنامه‌ها", Icons.Rounded.Tune, NG.Amber) {
+            SpecialAccess.openSettings(ctx, "apps")
+        },
+        QuickTileData("دسترس‌پذیری", "خطرناک‌ترین دسترسی", Icons.Rounded.Accessibility, NG.Danger) {
+            SpecialAccess.openSettings(ctx, "accessibility")
+        },
+        QuickTileData("دسترسی اعلان", "خواندن اعلان‌ها", Icons.Rounded.NotificationsActive, NG.Amber) {
+            SpecialAccess.openSettings(ctx, "notification")
+        },
+        QuickTileData("مصرف داده", "دسترسی شمارش", Icons.Rounded.QueryStats, NG.Cyan) {
+            SpecialAccess.openSettings(ctx, "usage")
+        },
+        QuickTileData("راهنمای مجوزها", "چه چیزی لازم است", Icons.Rounded.FactCheck, NG.Violet) { state.sub = MoreSub.Permissions },
+        QuickTileData("نمایش روی برنامه", "پنجرهٔ روی صفحه", Icons.Rounded.Layers, NG.Teal) {
+            SpecialAccess.openSettings(ctx, "overlay")
+        }
     )
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         tiles.chunked(3).forEach { row ->

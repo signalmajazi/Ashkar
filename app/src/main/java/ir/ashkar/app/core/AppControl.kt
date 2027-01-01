@@ -4,12 +4,18 @@ import android.app.admin.DeviceAdminReceiver
 import android.app.admin.DevicePolicyManager
 import android.content.ComponentName
 import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.pm.PermissionInfo
 import android.os.Build
 
 /** گیرندهٔ مدیر دستگاه؛ برای کنترل مجوز، تعلیق، مخفی‌سازی و قفل حذف برنامه‌های دیگر */
-class AshkarDeviceAdminReceiver : DeviceAdminReceiver()
+class AshkarDeviceAdminReceiver : DeviceAdminReceiver() {
+    /** هنگام تلاش برای غیرفعال‌کردن مدیر دستگاه، هشدار امنیتی نشان داده می‌شود */
+    override fun onDisableRequested(context: Context, intent: Intent): CharSequence {
+        return "با غیرفعال‌کردن مدیر دستگاه، محافظت از آشکار و قفل حذف برنامه‌ها خاموش می‌شود. مطمئنی؟"
+    }
+}
 
 /** کنترل برنامه‌های دیگر — فقط وقتی آشکار «مدیر دستگاه» باشد واقعاً کار می‌کند */
 object AppControl {
@@ -154,6 +160,12 @@ object AppControl {
             false
         }
     }
+
+    /** حفاظت از خود آشکار: با مدیر دستگاه بودن، هیچ برنامه‌ای (حتی گوگل پلی) نمی‌تواند آشکار را حذف کند */
+    fun isSelfProtected(ctx: Context): Boolean = isUninstallBlocked(ctx, ctx.packageName)
+
+    fun setSelfProtected(ctx: Context, blocked: Boolean): Boolean =
+        setUninstallBlocked(ctx, ctx.packageName, blocked)
 
     /** برنامه‌های اینترنتی‌مسدودشده در فایروال VPN */
     fun blockedApps(): Set<String> = Prefs.blockedApps

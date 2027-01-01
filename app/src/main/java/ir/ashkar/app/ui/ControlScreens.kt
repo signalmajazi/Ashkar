@@ -54,6 +54,12 @@ fun ControlScreen(state: AppState, scope: CoroutineScope, onStartVpn: () -> Unit
         }
     }
 
+    // وقتی کاربر از تنظیمات مدیر دستگاه برمی‌گردد، وضعیت بدون نیاز به دکمهٔ تازه‌سازی عوض می‌شود
+    LaunchedEffect(state.resumeTick) {
+        admin = AppControl.isAdminActive(ctx)
+        owner = AppControl.isDeviceOwner(ctx)
+    }
+
     val allApps = state.scan?.apps ?: emptyList()
     val apps = remember(allApps, query) {
         val q = query.trim().lowercase()
@@ -133,6 +139,110 @@ fun ControlScreen(state: AppState, scope: CoroutineScope, onStartVpn: () -> Unit
                             cm.setPrimaryClip(ClipData.newPlainText("ashkar", cmd))
                         } catch (_: Exception) {
                         }
+                    }
+                }
+            }
+        }
+
+        item {
+            var selfProtected by remember(state.resumeTick) { mutableStateOf(AppControl.isSelfProtected(ctx)) }
+            NgCard(title = "حفاظت از آشکار", icon = Icons.Rounded.Security) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Dot(if (selfProtected) NG.Ok else NG.Amber)
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        if (selfProtected) "قفل حذف فعال است — هیچ برنامه‌ای نمی‌تواند آشکار را حذف کند"
+                        else "قفل حذف آشکار خاموش است",
+                        fontSize = 12.sp, fontWeight = FontWeight.Bold, color = NG.Text
+                    )
+                }
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    "با فعال‌بودن مدیر دستگاه کامل، آشکار «حذف‌نشدنی» می‌شود؛ از تنظیمات، گوگل پلی، اسکنر امنیتی یا برنامه‌های مدیریت فایل هم پاک نمی‌شود. برای برنامه‌های دیگر هم از فهرست پایین «قفل حذف» را روشن کنید.",
+                    fontSize = 11.sp, color = NG.Muted
+                )
+                Spacer(Modifier.height(10.dp))
+                ControlSwitchRow(
+                    title = "قفل حذف آشکار",
+                    desc = if (owner) "جلوگیری از حذف آشکار توسط هر برنامه‌ای"
+                    else "اول باید مدیر دستگاه کامل فعال شود",
+                    checked = selfProtected,
+                    enabled = owner
+                ) { want ->
+                    val ok = AppControl.setSelfProtected(ctx, want)
+                    if (ok) {
+                        selfProtected = want
+                        state.message = if (want) "حفاظت از آشکار فعال شد" else "حفاظت از آشکار خاموش شد"
+                    } else {
+                        state.message = "برای این قابلیت اول مدیر دستگاه کامل را فعال کنید"
+                    }
+                }
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    "اسکن گوگل پلی (Play Protect) هم تا وقتی قفل حذف روشن است نمی‌تواند آشکار را حذف یا غیرفعال کند. برای اطمینان بیشتر: گوگل پلی ← Play Protect ← تنظیمات ← «اسکن برنامه‌ها» را روی «فقط هشدار» بگذارید.",
+                    fontSize = 10.5.sp, color = NG.Muted
+                )
+            }
+        }
+
+        item {
+            var showGuide by remember { mutableStateOf(false) }
+            NgCard(title = "راهنمای مدیر دستگاه کامل (ADB)", icon = Icons.Rounded.Terminal) {
+                Text(
+                    "اندروید به هیچ برنامه‌ای اجازه نمی‌دهد خودش مدیر کامل گوشی شود؛ این محدودیت امنیتی خود سیستم است. فقط یک‌بار از کامپیوتر با ADB یا با «اشکال‌زدایی بی‌سیم» از گوشی دیگر ممکن است (اگر گوشی روت باشد راه دیگری هم هست).",
+                    fontSize = 11.sp, color = NG.Muted
+                )
+                Spacer(Modifier.height(8.dp))
+                GhostButton(
+                    text = if (showGuide) "بستن راهنما" else "مرحله‌به‌مرحله ببین",
+                    icon = Icons.Rounded.Terminal,
+                    modifier = Modifier.fillMaxWidth()
+                ) { showGuide = !showGuide }
+                if (showGuide) {
+                    Spacer(Modifier.height(10.dp))
+                    GuideStep("۱", "«گزینه‌های برنامه‌نویس» را روشن کن: تنظیمات ← دربارهٔ گوشی ← ۷ بار روی «شمارهٔ بیلد» بزن.")
+                    GuideStep("۲", "ADB را روی کامپیوتر نصب کن (platform-tools) — دکمهٔ دانلود پایین همین کارت. یا در اندروید ۱۱+ «اشکال‌زدایی بی‌سیم» را روشن کن و با adb pair کد جفت‌سازی را وارد کن.")
+                    GuideStep("۳", "گوشی را با کابل به کامپیوتر وصل کن و «اشکال‌زدایی USB» را تأیید کن.")
+                    GuideStep("۴", "دستور زیر را یک‌بار در ترمینال کامپیوتر اجرا کن. پیام Success یعنی تمام.")
+                    Spacer(Modifier.height(4.dp))
+                    val fullCmd = remember { AppControl.ownerCommand(ctx) }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            fullCmd, fontSize = 10.sp, color = NG.Teal,
+                            maxLines = 2, overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        MiniButton("کپی", Icons.Rounded.ContentCopy, NG.Teal) {
+                            try {
+                                val cm = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                                cm.setPrimaryClip(ClipData.newPlainText("ashkar", fullCmd))
+                                state.message = "دستور کپی شد"
+                            } catch (_: Exception) {
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        "اگر خطای «already set» یا «not empty» داد، گوشی از قبل حساب گوگل یا مدیر دیگری دارد؛ این دستور فقط روی گوشی تازه‌ریست‌شده یا بدون حساب کار می‌کند. بعد از موفقیت، در همین صفحه وضعیت «مدیر دستگاه» سبز می‌شود و همهٔ قابلیت‌ها باز می‌شوند.",
+                        fontSize = 10.5.sp, color = NG.Muted
+                    )
+                }
+                Spacer(Modifier.height(8.dp))
+                GhostButton(
+                    text = "دانلود ADB (platform-tools)",
+                    icon = Icons.Rounded.Download,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    try {
+                        ctx.startActivity(
+                            Intent(
+                                Intent.ACTION_VIEW,
+                                android.net.Uri.parse("https://developer.android.com/tools/releases/platform-tools")
+                            ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        )
+                    } catch (_: Exception) {
+                        state.message = "مرورگر پیدا نشد؛ آدرس developer.android.com/tools/releases/platform-tools"
                     }
                 }
             }
@@ -296,14 +406,16 @@ private fun ControlAppRow(
                 Spacer(Modifier.height(4.dp))
 
                 // فهرست مجوزهای خطرناک به‌صورت تنبل و بیرون از رشتهٔ اصلی بارگذاری می‌شود
-                val perms by produceState<List<Pair<String, String>>>(initialValue = emptyList(), key1 = app.pkg) {
+                val perms by produceState<List<Pair<String, String>>>(
+                    initialValue = emptyList(), key1 = app.pkg, key2 = state.resumeTick
+                ) {
                     value = withContext(Dispatchers.IO) { AppControl.runtimePermissions(ctx, app.pkg) }
                 }
                 if (perms.isEmpty()) {
                     Text("مجوز حساسی درخواست نشده", fontSize = 11.sp, color = NG.Muted)
                 } else {
                     perms.forEach { (perm, _) ->
-                        PermissionControlRow(ctx, app.pkg, perm, owner)
+                        PermissionControlRow(ctx, app.pkg, perm, owner, state.resumeTick)
                     }
                 }
             }
@@ -336,11 +448,13 @@ private fun PermissionControlRow(
     ctx: Context,
     pkg: String,
     perm: String,
-    owner: Boolean
+    owner: Boolean,
+    resumeTick: Int
 ) {
-    var granted by remember(pkg, perm) { mutableStateOf(isGranted(ctx, pkg, perm)) }
+    // با هر بار برگشت به برنامه یا تغییر مجوز در تنظیمات، وضعیت واقعی از سیستم خوانده می‌شود
+    var granted by remember(pkg, perm, resumeTick) { mutableStateOf(isGranted(ctx, pkg, perm)) }
     var refresh by remember(pkg, perm) { mutableStateOf(0) }
-    LaunchedEffect(refresh) {
+    LaunchedEffect(refresh, resumeTick) {
         granted = isGranted(ctx, pkg, perm)
     }
 
@@ -378,5 +492,24 @@ private fun isGranted(ctx: Context, pkg: String, perm: String): Boolean {
         i >= 0 && (flags[i] and android.content.pm.PackageInfo.REQUESTED_PERMISSION_GRANTED) != 0
     } catch (_: Exception) {
         false
+    }
+}
+@Composable
+private fun GuideStep(num: String, text: String) {
+    Row(
+        Modifier.fillMaxWidth().padding(vertical = 4.dp),
+        verticalAlignment = Alignment.Top
+    ) {
+        Box(
+            Modifier
+                .size(22.dp)
+                .clip(RoundedCornerShape(11.dp))
+                .background(NG.Teal.copy(alpha = 0.18f)),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(num, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = NG.Teal)
+        }
+        Spacer(Modifier.width(8.dp))
+        Text(text, fontSize = 11.sp, color = NG.Text, modifier = Modifier.weight(1f))
     }
 }

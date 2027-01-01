@@ -18,10 +18,14 @@ data class AppEntry(
     val flags: List<String>,
     val uid: Int,
     val special: List<String> = emptyList(),
+    /** مجوزهایی که در ظاهر بسته‌اند ولی op سیستمی‌شان هنوز باز است (مسیر پشتی) */
+    val hidden: List<String> = emptyList(),
+    /** مجوزهایی که همین حالا واقعاً داده شده‌اند (وضعیت زندهٔ سیستم، نه فقط درخواست) */
+    val granted: List<String> = emptyList(),
     val icon: Drawable? = null
 ) {
     val isRisky: Boolean get() = risk >= 50
-    val isSuspicious: Boolean get() = risk >= 30 || special.isNotEmpty()
+    val isSuspicious: Boolean get() = risk >= 30 || special.isNotEmpty() || hidden.isNotEmpty()
 }
 
 /** دسترسی‌های ویژهٔ سیستمی که مرکز دسترسی‌ها را می‌سازند */

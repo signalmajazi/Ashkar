@@ -69,6 +69,17 @@ object AppScanner {
         "android.permission.POST_NOTIFICATIONS"
     )
 
+    /** جفت «مجوز حساس ← عملیات AppOps»: اگر مجوز ظاهراً بسته باشد ولی op باز باشد، یعنی مسیر پشتی */
+    private val BACKDOOR_OPS = listOf(
+        "android.permission.CAMERA" to "android:camera",
+        "android.permission.RECORD_AUDIO" to "android:record_audio",
+        "android.permission.ACCESS_FINE_LOCATION" to "android:fine_location",
+        "android.permission.ACCESS_COARSE_LOCATION" to "android:coarse_location",
+        "android.permission.READ_SMS" to "android:read_sms",
+        "android.permission.READ_CONTACTS" to "android:read_contacts",
+        "android.permission.READ_CALL_LOG" to "android:read_call_log"
+    )
+
     fun scan(ctx: Context): ScanResult {
         val pm = ctx.packageManager
         val infos: List<PackageInfo> = try {
@@ -145,7 +156,32 @@ object AppScanner {
             if (pkg in sets.installUnknown) add("install")
         }
 
+        // وضعیت زندهٔ اعطای مجوزها؛ پس از هر بار برداشتن/دادن مجوز در تنظیمات، با تازه‌سازی اسکن به‌روز می‌شود
+        val granted = buildList {
+            val pf = pi.requestedPermissionsFlags
+            if (pf != null) {
+                for (i in perms.indices) {
+                    if (i < pf.size && (pf[i] and PackageInfo.REQUESTED_PERMISSION_GRANTED) != 0) add(perms[i])
+                }
+            }
+        }
+
+        val hidden = buildList {
+            if (pkg != ctx.packageName && ai.targetSdkVersion >= 23) {
+                for ((perm, op) in BACKDOOR_OPS) {
+                    if (perm !in perms) continue
+                    val granted = try {
+                        pm.checkPermission(perm, pkg) == PackageManager.PERMISSION_GRANTED
+                    } catch (_: Exception) {
+                        false
+                    }
+                    if (!granted && SpecialAccess.opAllowed(ctx, op, ai.uid, pkg)) add(perm)
+                }
+            }
+        }
+
         val flags = mutableListOf<String>()
+        if (hidden.isNotEmpty()) flags.add("دسترسی پنهان (مسیر پشتی)")
         if (!hasLauncher && !system) flags.add("بدون آیکون")
         if (sideloaded) flags.add("نصب خارج از استور")
         if (debuggable) flags.add("قابل دیباگ")
@@ -167,6 +203,8 @@ object AppScanner {
         if (perms.contains("android.permission.PACKAGE_USAGE_STATS")) flags.add("آمار استفاده")
 
         var risk = 0
+        if (hidden.isNotEmpty()) risk += 25
+        if (hidden.size >= 2) risk += 10
         if (dangerous.size >= 3) risk += 8
         if (dangerous.size >= 6) risk += 8
         if (dangerous.size >= 10) risk += 8
@@ -213,6 +251,8 @@ object AppScanner {
             flags = flags,
             uid = ai.uid,
             special = special,
+            hidden = hidden,
+            granted = granted,
             icon = icon
         )
     }

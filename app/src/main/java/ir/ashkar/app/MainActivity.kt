@@ -1,6 +1,11 @@
 package ir.ashkar.app
 
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.os.Bundle
+import android.view.WindowManager
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.CompositionLocalProvider
@@ -38,29 +43,71 @@ class MainActivity : FragmentActivity() {
                 val state = remember { AppState(applicationContext) }
                 val scope = rememberCoroutineScope()
                 val lifecycleOwner = LocalLifecycleOwner.current
+                val appContext = androidx.compose.ui.platform.LocalContext.current.applicationContext
                 var stopAt by remember { mutableLongStateOf(0L) }
+
+                fun lockDelayMs(): Long = when (Prefs.lockDelay) {
+                    "1min" -> 60_000L
+                    "5min" -> 300_000L
+                    "15min" -> 900_000L
+                    else -> 0L
+                }
+
+                fun applySecureFlag() {
+                    val w = window
+                    if (Prefs.lockEnabled && Prefs.lockSecure) {
+                        w.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                    } else {
+                        w.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                    }
+                }
 
                 // بازگشت به برنامه: بازبینی فوری مجوزها/دسترسی‌ها و قفل خودکار پس از خروج از برنامه
                 DisposableEffect(lifecycleOwner) {
                     val observer = LifecycleEventObserver { _, event ->
                         when (event) {
                             Lifecycle.Event.ON_STOP -> {
-                                if (Prefs.lockEnabled) stopAt = System.currentTimeMillis()
+                                if (Prefs.lockEnabled) {
+                                    stopAt = System.currentTimeMillis()
+                                    if (lockDelayMs() <= 0L) state.locked = true
+                                }
                             }
                             Lifecycle.Event.ON_RESUME -> {
+                                applySecureFlag()
                                 state.vpnOn = AshkarVpnService.running
                                 state.markResumed()
                                 state.refreshAccess(scope)
-                                if (Prefs.lockEnabled) {
+                                if (Prefs.lockEnabled && stopAt > 0L) {
+                                    val delayMs = lockDelayMs()
                                     val left = System.currentTimeMillis() - stopAt
-                                    if (stopAt > 0L && left > 8_000L) state.locked = true
+                                    if (delayMs <= 0L || left >= delayMs) state.locked = true
                                 }
+                                stopAt = 0L
                             }
                             else -> {}
                         }
                     }
                     lifecycleOwner.lifecycle.addObserver(observer)
                     onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+                }
+
+                // خاموش‌شدن صفحه: اگر قفل روی خاموش‌شدن صفحه روشن باشد، فوراً قفل می‌شود
+                DisposableEffect(appContext) {
+                    val screenReceiver = object : BroadcastReceiver() {
+                        override fun onReceive(c: Context?, intent: Intent?) {
+                            if (intent?.action == Intent.ACTION_SCREEN_OFF && Prefs.lockEnabled) {
+                                stopAt = System.currentTimeMillis()
+                                if (Prefs.lockOnScreenOff) state.locked = true
+                            }
+                        }
+                    }
+                    try {
+                        appContext.registerReceiver(screenReceiver, IntentFilter(Intent.ACTION_SCREEN_OFF))
+                    } catch (_: Exception) {
+                    }
+                    onDispose {
+                        try { appContext.unregisterReceiver(screenReceiver) } catch (_: Exception) {}
+                    }
                 }
 
                 // در باز شدن تازهٔ برنامه، اگر قفل فعال است ابتدا قفل نمایش داده می‌شود

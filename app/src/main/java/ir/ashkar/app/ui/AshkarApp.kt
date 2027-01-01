@@ -111,7 +111,22 @@ class AppState(val ctx: Context) {
     var loadingNet by mutableStateOf(false)
     var totals by mutableStateOf(TrafficTotals(0, 0))
 
-    var message by mutableStateOf<String?>(null)
+    private val mainHandler = android.os.Handler(android.os.Looper.getMainLooper())
+    private var msgGen by mutableIntStateOf(0)
+
+    /** پیام کوتاه درون‌برنامه‌ای: هر پیامی که گذاشته شود بعد از چند ثانیه خودکار پاک می‌شود */
+    var message: String? by mutableStateOf(null)
+        set(value) {
+            field = value
+            msgGen++
+            val gen = msgGen
+            if (value != null) {
+                mainHandler.postDelayed({
+                    if (msgGen == gen) field = null
+                }, 3_500L)
+            }
+        }
+
     var appFilter by mutableStateOf("all")
     var appQuery by mutableStateOf("")
 
@@ -172,15 +187,21 @@ class AppState(val ctx: Context) {
         }
     }
 
-    /** بازبینی سریع دسترسی‌های ویژه هنگام برگشت به برنامه (تیک سبز فوری) */
+    /** بازبینی کامل و بی‌صدا هنگام برگشت به برنامه: وضعیت زندهٔ مجوزها، مسیرهای پشتی و دسترسی‌های ویژه */
     fun refreshAccess(scope: CoroutineScope) {
         val cur = scan
         scope.launch {
             val usage = withContext(Dispatchers.IO) { SpecialAccess.hasUsageAccess(ctx) }
             hasUsage = usage
-            if (cur != null) {
-                val sets = withContext(Dispatchers.IO) { SpecialAccess.detect(ctx, cur.packages) }
-                scan = cur.copy(sets = sets)
+            if (cur != null && !scanning) {
+                val fresh = withContext(Dispatchers.IO) {
+                    try { AppScanner.scan(ctx) } catch (_: Exception) { null }
+                }
+                if (fresh != null) {
+                    scan = fresh
+                    // برنامهٔ بازِ جزئیات هم باید نسخهٔ تازه را نشان دهد
+                    selected = selected?.let { s -> fresh.apps.firstOrNull { it.pkg == s.pkg } ?: s }
+                }
             }
         }
     }

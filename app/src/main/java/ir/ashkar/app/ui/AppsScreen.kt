@@ -127,7 +127,10 @@ fun AppRow(app: AppEntry, onClick: () -> Unit) {
                     horizontalArrangement = Arrangement.spacedBy(5.dp)
                 ) {
                     app.flags.take(4).forEach { f ->
-                        NgTag(f, if (f.contains("بدون آیکون") || f.contains("دسترس‌پذیری")) NG.Danger else NG.Amber)
+                        NgTag(
+                            f,
+                            if (f.contains("بدون آیکون") || f.contains("دسترس‌پذیری") || f.contains("دسترسی پنهان")) NG.Danger else NG.Amber
+                        )
                     }
                 }
             }
@@ -153,6 +156,7 @@ fun AppsScreen(state: AppState, scope: CoroutineScope) {
                 "risky" -> a.risk >= 50
                 "suspicious" -> a.isSuspicious
                 "hidden" -> !a.system && !a.hasLauncher
+                "backdoor" -> a.hidden.isNotEmpty()
                 "sideload" -> "نصب خارج از استور" in a.flags
                 "system" -> a.system
                 "user" -> !a.system
@@ -187,6 +191,7 @@ fun AppsScreen(state: AppState, scope: CoroutineScope) {
                 "risky" to "خطرناک",
                 "suspicious" to "مشکوک",
                 "hidden" to "بدون آیکون",
+                "backdoor" to "دسترسی پنهان",
                 "sideload" to "خارج از استور",
                 "user" to "کاربری",
                 "system" to "سیستمی"
@@ -301,6 +306,26 @@ fun AppDetailScreen(state: AppState, app: AppEntry, scope: CoroutineScope) {
                 }
             }
         }
+        if (app.hidden.isNotEmpty()) {
+            item {
+                NgCard(title = "دسترسی پنهان (مسیر پشتی)", icon = Icons.Rounded.VisibilityOff) {
+                    Text(
+                        "در صفحهٔ تنظیمات گوشی این مجوزها «برداشته‌شده» نشان داده می‌شود، ولی بررسی سیستمی (AppOps) نشان می‌دهد این برنامه هنوز از آن‌ها استفاده می‌کند. یعنی ظاهر مجوز بسته است اما برنامه از مسیر پشتی به دوربین، میکروفن یا موقعیت دسترسی دارد.",
+                        fontSize = 12.sp, color = NG.Text
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    app.hidden.forEach { p ->
+                        NgTag(PermLabels.label(p) ?: p, NG.Danger)
+                        Spacer(Modifier.height(5.dp))
+                    }
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        "برای بستن کامل: در تنظیمات برنامه، مجوز را یک‌بار دیگر روشن و سپس خاموش کنید، یا برنامه را غیرفعال/حذف کنید. اگر پس از آن هم باز بود، گوشی نیازمند بررسی جدی است.",
+                        fontSize = 10.5.sp, color = NG.Muted
+                    )
+                }
+            }
+        }
         item {
             NgCard(title = "ردیاب‌ها و SDKهای تبلیغاتی", icon = Icons.Rounded.BugReport) {
                 when {
@@ -348,23 +373,31 @@ fun AppDetailScreen(state: AppState, app: AppEntry, scope: CoroutineScope) {
                 if (app.permissions.isEmpty()) {
                     Text("این برنامه مجوز خاصی درخواست نکرده است", fontSize = 12.sp, color = NG.Muted)
                 } else {
-                    val sorted = app.permissions.sortedByDescending { it in app.dangerous }
+                    val sorted = app.permissions.sortedByDescending {
+                        it in app.hidden || it in app.dangerous
+                    }
                     sorted.forEach { p ->
                         val danger = p in app.dangerous
+                        val hidden = p in app.hidden
+                        val granted = p in app.granted
                         Row(
                             Modifier.fillMaxWidth().padding(vertical = 4.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Dot(if (danger) NG.Amber else NG.Faint, 7.dp)
+                            Dot(if (hidden) NG.Danger else if (granted && danger) NG.Amber else NG.Faint, 7.dp)
                             Spacer(Modifier.width(8.dp))
                             Text(
                                 PermLabels.label(p),
                                 fontSize = 12.5.sp,
-                                color = if (danger) NG.Text else NG.Muted,
-                                fontWeight = if (danger) FontWeight.Bold else FontWeight.Normal,
+                                color = if (hidden || (danger && granted)) NG.Text else NG.Muted,
+                                fontWeight = if (danger && (granted || hidden)) FontWeight.Bold else FontWeight.Normal,
                                 modifier = Modifier.weight(1f)
                             )
-                            if (danger) NgTag("حساس", NG.Amber)
+                            if (hidden) {
+                                NgTag("پنهان!", NG.Danger)
+                            } else if (danger) {
+                                NgTag(if (granted) "فعال" else "بسته", if (granted) NG.Ok else NG.Muted)
+                            }
                         }
                     }
                 }

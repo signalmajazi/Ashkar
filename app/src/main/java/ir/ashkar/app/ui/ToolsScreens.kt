@@ -198,13 +198,14 @@ fun CleanerScreen(state: AppState, scope: CoroutineScope) {
                     } else state.storage
                     val max = (if (listMode == "cache") sorted.firstOrNull()?.cacheBytes else sorted.firstOrNull()?.total)
                         ?.coerceAtLeast(1L) ?: 1L
-                    sorted.take(20).forEach { s ->
+                    sorted.forEach { s ->
                         Column(
                             Modifier
                                 .fillMaxWidth()
                                 .padding(bottom = 10.dp)
                                 .clip(RoundedCornerShape(14.dp))
-                                .background(NG.Glass.copy(alpha = 0.5f))
+                                .background(NG.Surface2)
+                                .border(1.dp, NG.Line, RoundedCornerShape(14.dp))
                                 .padding(10.dp)
                         ) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -237,16 +238,15 @@ fun CleanerScreen(state: AppState, scope: CoroutineScope) {
                             Spacer(Modifier.height(3.dp))
                             Text(
                                 "کد ${bytesText(s.codeBytes)} • داده ${bytesText(s.dataBytes)} • کش ${bytesText(s.cacheBytes)}",
-                                fontSize = 10.sp, color = NG.Faint, maxLines = 1
+                                fontSize = 10.5.sp, color = NG.Muted, maxLines = 1
                             )
                         }
                     }
-                    if (state.storage.size > 20) {
-                        Text(
-                            "و ${state.storage.size - 20} برنامهٔ دیگر",
-                            fontSize = 10.5.sp, color = NG.Faint
-                        )
-                    }
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        "همهٔ ${sorted.size} برنامه نمایش داده شد",
+                        fontSize = 10.5.sp, color = NG.Muted
+                    )
                 }
             }
         }

@@ -189,6 +189,9 @@ private fun LockSettingsCard(state: AppState) {
     var bio by remember { mutableStateOf(Prefs.lockBiometric) }
     var hasPin by remember { mutableStateOf(Prefs.lockPinHash.isNotEmpty()) }
     var showPin by remember { mutableStateOf(false) }
+    var delayMode by remember { mutableStateOf(Prefs.lockDelay) }
+    var secure by remember { mutableStateOf(Prefs.lockSecure) }
+    var screenOff by remember { mutableStateOf(Prefs.lockOnScreenOff) }
     val bioOk = remember { biometricAvailable(ctx) }
 
     NgCard(title = "قفل برنامه و اثر انگشت", icon = Icons.Rounded.Fingerprint, big = true) {
@@ -265,6 +268,57 @@ private fun LockSettingsCard(state: AppState) {
                 icon = if (hasPin) Icons.Rounded.CheckCircle else Icons.Rounded.Info,
                 compact = true
             )
+
+            Spacer(Modifier.height(12.dp))
+            Text("زمان قفل پس از رفتن به پس‌زمینه", fontSize = 12.5.sp, fontWeight = FontWeight.Bold, color = NG.Text)
+            Text(
+                "فوری: به‌محض خروج از برنامه قفل می‌شود • با تأخیر: اگر بیش از زمان انتخاب‌شده بیرون بمانید قفل می‌شود",
+                fontSize = 10.5.sp, color = NG.Muted
+            )
+            Spacer(Modifier.height(7.dp))
+            Row(
+                Modifier.horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(7.dp)
+            ) {
+                listOf(
+                    "immediate" to "فوری",
+                    "1min" to "۱ دقیقه",
+                    "5min" to "۵ دقیقه",
+                    "15min" to "۱۵ دقیقه"
+                ).forEach { (k, label) ->
+                    SelectChip(label, delayMode == k) {
+                        delayMode = k
+                        Prefs.lockDelay = k
+                        state.message = "زمان قفل پس از پس‌زمینه: $label"
+                    }
+                }
+            }
+            Spacer(Modifier.height(10.dp))
+            Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("قفل با خاموش‌شدن صفحه", fontSize = 12.5.sp, fontWeight = FontWeight.Bold, color = NG.Text)
+                    Text("به‌محض خاموش‌شدن صفحه یا قفل گوشی، آشکار قفل شود", fontSize = 10.5.sp, color = NG.Muted)
+                }
+                Spacer(Modifier.width(10.dp))
+                GlassSwitch(screenOff) { v ->
+                    screenOff = v
+                    Prefs.lockOnScreenOff = v
+                    state.message = if (v) "قفل با خاموش‌شدن صفحه فعال شد" else "قفل با خاموش‌شدن صفحه خاموش شد"
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+            Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("جلوگیری از عکس‌گرفتن صفحه", fontSize = 12.5.sp, fontWeight = FontWeight.Bold, color = NG.Text)
+                    Text("در فهرست برنامه‌های اخیر و اسکرین‌شات، محتوای آشکار سیاه دیده می‌شود", fontSize = 10.5.sp, color = NG.Muted)
+                }
+                Spacer(Modifier.width(10.dp))
+                GlassSwitch(secure) { v ->
+                    secure = v
+                    Prefs.lockSecure = v
+                    state.message = if (v) "جلوگیری از عکس‌گرفتن صفحه فعال شد" else "جلوگیری از عکس‌گرفتن صفحه خاموش شد"
+                }
+            }
         }
     }
 
